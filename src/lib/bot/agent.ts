@@ -37,10 +37,13 @@ export const ActionSchema = z.discriminatedUnion("type", [
         published: z.boolean(),
         featured: z.boolean(),
         locked: z.boolean(),
+        // a finished system he sells: badge on the site + offer on its page
+        forSale: z.boolean(),
+        salePrice: z.string().max(60),
       })
       .partial(),
   }),
-  z.object({ type: z.literal("project_text"), slug, field: z.enum(["tagline", "summary", "challenge", "solution", "role"]), text: z.string().min(1).max(1500), lang }),
+  z.object({ type: z.literal("project_text"), slug, field: z.enum(["tagline", "summary", "challenge", "solution", "role", "saleNote"]), text: z.string().min(1).max(1500), lang }),
   z.object({ type: z.literal("project_features"), slug, features: z.array(z.string().min(1).max(120)).min(1).max(8), lang }),
   z.object({ type: z.literal("project_result"), slug, value: z.string().min(1).max(20), label: z.string().min(1).max(120), lang }),
   z.object({ type: z.literal("project_results_clear"), slug }),
@@ -114,7 +117,7 @@ ${agenda}
 TODAY'S LOG: ${log.map((e) => e.text).slice(-12).join(" | ") || "-"}`;
   const P = projects.map(
     (p) =>
-      `${p.order}. ${p.slug} | ${p.name} | ${p.category} | ${p.year} | ${p.status}${p.url ? ` ${p.url}` : ""}${p.source && !/^https?:/.test(p.source) ? ` | folder ${p.source}` : ""} | ${p.published ? "published" : "DRAFT"}${p.featured ? " ★" : ""}${p.locked ? " 🔒" : ""} | tagline: ${short(p.tagline.pl || p.tagline.en, 90)} | stack: ${p.stack.join(", ")}`,
+      `${p.order}. ${p.slug} | ${p.name} | ${p.category} | ${p.year} | ${p.status}${p.forSale ? ` | FOR SALE${p.salePrice ? ` ${p.salePrice}` : ""}` : ""}${p.url ? ` ${p.url}` : ""}${p.source && !/^https?:/.test(p.source) ? ` | folder ${p.source}` : ""} | ${p.published ? "published" : "DRAFT"}${p.featured ? " ★" : ""}${p.locked ? " 🔒" : ""} | tagline: ${short(p.tagline.pl || p.tagline.en, 90)} | stack: ${p.stack.join(", ")}`,
   );
   const M = messages.slice(0, 15).map(
     (m) => `${m.id.slice(0, 8)} | ${m.createdAt.slice(0, 16).replace("T", " ")} | ${m.status} | lang ${m.locale} | ${m.name} <${m.email}>${m.phone ? ` ${m.phone}` : ""} | ${m.services.join(", ")} | ${m.budget} | ${m.timeline} | "${short(m.message, 220)}"${m.attachments?.length ? ` | ${m.attachments.length} attachment(s)` : ""}${m.replies?.length ? ` | you replied ${m.replies.length}× (last: "${short(m.replies[m.replies.length - 1].text, 80)}")` : ""}`,
@@ -139,8 +142,9 @@ Answer ONLY with JSON: {"reply":"…","actions":[…]}
 - Texts: write "text" in the language Claudio used (set "lang"); the system translates to all 6 languages. Follow the house style.
 - Reply in Claudio's language, warm, very short, plain text (no markdown).${photo ? "\n- A PHOTO IS ATTACHED: use project_photo (add to a project's gallery) or portrait (his photo on the About section). If the caption doesn't say which, ask." : ""}
 Action formats:
-{"type":"project_update","slug":"…","set":{"name"?,"client"?,"year"?,"location"?,"category"?:"website|ecommerce|webapp|software|event","status"?:"live|local|private|wip" (wip = still being built; "skończyłem X" / "X gotowy" → status live if it has a url, else local; "pracuję nad X" → wip),"url"?,"accent"?:"#rrggbb","stack"?:["…"],"published"?:bool,"featured"?:bool,"locked"?:bool}}
-{"type":"project_text","slug":"…","field":"tagline|summary|challenge|solution|role","text":"…","lang":"pl|en|it|es|de|fr"}
+{"type":"project_update","slug":"…","set":{"name"?,"client"?,"year"?,"location"?,"category"?:"website|ecommerce|webapp|software|event","status"?:"live|local|private|wip" (wip = still being built; "skończyłem X" / "X gotowy" → status live if it has a url, else local; "pracuję nad X" → wip),"url"?,"accent"?:"#rrggbb","stack"?:["…"],"published"?:bool,"featured"?:bool,"locked"?:bool,"forSale"?:bool,"salePrice"?:"…"}}
+  (forSale = a finished system he sells as it is, adapted to the buyer: "X jest na sprzedaż / sprzedaję X / X do kupienia" → forSale true — the site shows a "Na sprzedaż" badge and an offer with a "let's talk" button on its page; "już nie sprzedaję X / X sprzedany" → forSale false. salePrice = the price exactly as he says it, e.g. "1 500 €", "od 2 000 €"; "" = price on request.)
+{"type":"project_text","slug":"…","field":"tagline|summary|challenge|solution|role|saleNote","text":"…","lang":"pl|en|it|es|de|fr"}  (saleNote = 1–2 sentences of the sale offer: what the buyer gets)
 {"type":"project_features","slug":"…","features":["…","…"],"lang":"…"}  (replaces the list)
 {"type":"project_result","slug":"…","value":"9.8","label":"Booking.com rating","lang":"…"}  (only real numbers he gives)
 {"type":"project_results_clear","slug":"…"}
@@ -182,7 +186,7 @@ ${data}`;
 function systemCompact(data: string, photo: boolean) {
   return `Assistant of Claudio Taras' portfolio site. He writes/speaks any language. Reply ONLY JSON {"reply":"…","actions":[…]}.
 Questions: answer in reply from DATA, actions []. Changes: actions (he confirms later); reply = 1 short sentence asking to confirm. Unclear: ask, no actions. Reply in his language, short, plain text.
-Actions: project_update{slug,set:{name,client,year,location,category,status:live|local|private|wip (wip=in progress; "skończyłem X"→live if url else local),url,accent,stack[],published,featured,locked}} · project_text{slug,field:tagline|summary|challenge|solution|role,text,lang} · project_features{slug,features[],lang} · project_result{slug,value,label,lang} · project_move{slug,position} · project_rewrite{slug,note} · project_refresh{slug,texts:true if the site changed/is different,source if he names a folder like F:\\\\hotel ("F hotel") or link} · project_import{source,publish} (new project from a link/folder) · ${photo ? "project_photo{slug} · portrait{} · " : ""}settings{set:{available,email,phone,location,yearsExperience}} · bio{text,lang} · message_status{id,status:new|read|replied|archived} · message_reply{id,text in the client's language} · undo{}. Personal assistant (applied at once, reply ""): reminder_add{text,kind:reminder|event (meetings),date from DATES,time HH:MM,in_minutes ("za 20 minut"),place,before[min],repeat:daily|weekdays|weekly|monthly|yearly} · reminder_change{id,date,time,text} · reminder_remove{id} · reminder_done{id} · note{text} · assistant_settings{report:"HH:MM"|"",morning} · report_now{} · calendar_link{}. "co mam jutro" → answer from AGENDA. Traffic questions → VISITS line. Every action has "type". "tagline" = hasło/slogan, "summary" = opis.
+Actions: project_update{slug,set:{name,client,year,location,category,status:live|local|private|wip (wip=in progress; "skończyłem X"→live if url else local),url,accent,stack[],published,featured,locked,forSale ("X jest na sprzedaż"→true),salePrice ("1 500 €")}} · project_text{slug,field:tagline|summary|challenge|solution|role|saleNote,text,lang} · project_features{slug,features[],lang} · project_result{slug,value,label,lang} · project_move{slug,position} · project_rewrite{slug,note} · project_refresh{slug,texts:true if the site changed/is different,source if he names a folder like F:\\\\hotel ("F hotel") or link} · project_import{source,publish} (new project from a link/folder) · ${photo ? "project_photo{slug} · portrait{} · " : ""}settings{set:{available,email,phone,location,yearsExperience}} · bio{text,lang} · message_status{id,status:new|read|replied|archived} · message_reply{id,text in the client's language} · undo{}. Personal assistant (applied at once, reply ""): reminder_add{text,kind:reminder|event (meetings),date from DATES,time HH:MM,in_minutes ("za 20 minut"),place,before[min],repeat:daily|weekdays|weekly|monthly|yearly} · reminder_change{id,date,time,text} · reminder_remove{id} · reminder_done{id} · note{text} · assistant_settings{report:"HH:MM"|"",morning} · report_now{} · calendar_link{}. "co mam jutro" → answer from AGENDA. Traffic questions → VISITS line. Every action has "type". "tagline" = hasło/slogan, "summary" = opis.
 Example — he says "Zmień hasło Villa Dea na: Dom nad morzem" → {"reply":"Zmienić hasło Villa Dea na „Dom nad morzem”?","actions":[{"type":"project_text","slug":"villa-dea","field":"tagline","text":"Dom nad morzem","lang":"pl"}]}
 When the request is clear, ALWAYS include the action — the confirmation buttons are added automatically, never ask "do you want…" without actions.
 DATA:
@@ -211,7 +215,7 @@ export async function think(text: string, chatId: number, photo = false): Promis
 
 /* ─── human-readable plan ─────────────────────────────────────────────────── */
 
-const FIELD: Record<string, string> = { tagline: "hasło", summary: "opis", challenge: "wyzwanie", solution: "rozwiązanie", role: "rola" };
+const FIELD: Record<string, string> = { tagline: "hasło", summary: "opis", challenge: "wyzwanie", solution: "rozwiązanie", role: "rola", saleNote: "oferta sprzedaży" };
 const KEY: Record<string, string> = {
   name: "nazwa",
   client: "klient",
@@ -225,6 +229,8 @@ const KEY: Record<string, string> = {
   published: "na stronie",
   featured: "wyróżniony",
   locked: "na hasło",
+  forSale: "🏷 na sprzedaż",
+  salePrice: "cena",
   available: "przyjmuję projekty",
   email: "e-mail",
   phone: "telefon",

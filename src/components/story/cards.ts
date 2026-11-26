@@ -13,6 +13,8 @@ export type DeckCard = {
   /** the "about me" card: portrait (or the mark) instead of a screenshot */
   about?: boolean;
   role?: string;
+  /** "for sale" label: a tangerine tag painted on the picture */
+  sale?: string;
 };
 
 export const CARD_W = 345;
@@ -129,6 +131,44 @@ function lines(g: CanvasRenderingContext2D, text: string, width: number, max: nu
   return out;
 }
 
+/** "FOR SALE" pill on the card's picture — the same look as SaleBadge (site/sale.module.css). */
+function saleTag(g: CanvasRenderingContext2D, label: string, x: number, y: number, sans: string) {
+  const text = label.toUpperCase();
+  g.save();
+  g.font = `700 11px ${sans}`;
+  if ("letterSpacing" in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "1.1px";
+  const h = 26;
+  const w = g.measureText(text).width + 40;
+  g.shadowColor = "rgba(255, 90, 54, 0.55)";
+  g.shadowBlur = 12;
+  g.shadowOffsetY = 4;
+  g.beginPath();
+  g.roundRect(x, y, w, h, h / 2);
+  g.fillStyle = "#ff5a36";
+  g.fill();
+  g.shadowColor = "transparent";
+  // the tag shape with its hole
+  const tx = x + 11;
+  const ty = y + h / 2;
+  g.beginPath();
+  g.moveTo(tx - 4, ty - 5);
+  g.lineTo(tx + 3, ty - 5);
+  g.lineTo(tx + 8, ty);
+  g.lineTo(tx + 3, ty + 5);
+  g.lineTo(tx - 4, ty + 5);
+  g.closePath();
+  g.fillStyle = "#fff7f2";
+  g.fill();
+  g.beginPath();
+  g.arc(tx - 1, ty, 1.4, 0, Math.PI * 2);
+  g.fillStyle = "#ff5a36";
+  g.fill();
+  g.fillStyle = "#fff7f2";
+  g.textBaseline = "middle";
+  g.fillText(text, x + 26, ty + 0.5);
+  g.restore();
+}
+
 /** A round portrait (or the mark on a warm gradient while there's no photo yet). */
 function avatar(g: CanvasRenderingContext2D, img: HTMLImageElement | null, cx: number, cy: number, r: number) {
   g.save();
@@ -205,6 +245,7 @@ export function paintFront(canvas: HTMLCanvasElement, c: DeckCard, img: HTMLImag
     g.fillRect(ix, iy, iw, ih);
   }
   g.restore();
+  if (c.sale) saleTag(g, c.sale, ix + 10, iy + 10, sans);
 
   let y = iy + ih + 30;
   g.font = `500 13px ${sans}`;

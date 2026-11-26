@@ -17,7 +17,11 @@ export default async function MessagePage({ params }: { params: Promise<{ id: st
   }
 
   const subject = encodeURIComponent(`Re: ${m.services.join(", ")} — Claudio Taras`);
+  const names = m.buy || m.projects?.length ? new Map((await db.projects({ all: true })).map((p) => [p.slug, p.name])) : null;
   const rows: [string, string | undefined][] = [
+    ["🏷 Chce kupić", m.buy ? `${names?.get(m.buy) ?? m.buy} (na sprzedaż)` : undefined],
+    ["❤️ Podoba się", m.projects?.length ? m.projects.map((s) => names?.get(s) ?? s).join(", ") : undefined],
+    ["Rozmowa", m.meeting ? `${m.meeting} (czas włoski)` : undefined],
     ["E-mail", m.email],
     ["Telefon", m.phone],
     ["Firma", m.company],

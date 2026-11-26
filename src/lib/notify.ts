@@ -98,12 +98,19 @@ export async function notifyNewMessage(m: Message) {
     .filter(([, v]) => v && v !== "—")
     .map(([k, v]) => `<tr><td style="padding:4px 14px 4px 0;color:#8a8494">${k}</td><td>${esc(v)}</td></tr>`)
     .join("");
+  // the project they want to buy and the ones they like, as links to their pages
+  const names = m.buy || m.projects?.length ? new Map((await import("./db").then((x) => x.db.projects())).map((p) => [p.slug, p.name])) : null;
+  const link = (slug: string) => `<a href="${site()}/it/work/${slug}" style="color:#ff5a36">${esc(names?.get(slug) ?? slug)}</a>`;
+  const picks = [
+    m.buy ? `<tr><td style="padding:4px 14px 4px 0;color:#8a8494">Vuole comprare</td><td><b>${link(m.buy)}</b> (in vendita)</td></tr>` : "",
+    m.projects?.length ? `<tr><td style="padding:4px 14px 4px 0;color:#8a8494">Gli piace</td><td>${m.projects.map(link).join(", ")}</td></tr>` : "",
+  ].join("");
   const files = (m.attachments ?? []).map((u) => `<a href="${u.startsWith("http") ? u : site() + u}">${esc(u.split("/").pop() ?? u)}</a>`).join("<br>");
   await sendEmail({
     to,
     replyTo: m.email,
     subject: `Nuovo progetto — ${m.name}`,
-    html: branded("Nuova richiesta", `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;text-align:left;font-size:15px">${rows}</table><div style="margin:0 auto;max-width:420px;padding:16px 18px;border-radius:16px;background:#f6f3ee;white-space:pre-line;text-align:left">${esc(m.message)}</div>${files ? `<p style="margin-top:18px">${files}</p>` : ""}`),
+    html: branded("Nuova richiesta", `<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:0 auto 18px;text-align:left;font-size:15px">${rows}${picks}</table><div style="margin:0 auto;max-width:420px;padding:16px 18px;border-radius:16px;background:#f6f3ee;white-space:pre-line;text-align:left">${esc(m.message)}</div>${files ? `<p style="margin-top:18px">${files}</p>` : ""}`),
   });
 }
 

@@ -27,6 +27,9 @@ export type ProjectView = {
   stack: string[];
   media: Project["media"];
   shots: Shots;
+  forSale: boolean;
+  salePrice?: string;
+  saleNote: string;
 };
 
 export function toView(p: Project, locale: Locale, dict: Dictionary, shots: Shots = { desktop: [], mobile: [], extra: [], pages: [], clips: [], logo: null }): ProjectView {
@@ -52,5 +55,8 @@ export function toView(p: Project, locale: Locale, dict: Dictionary, shots: Shot
     stack: p.stack,
     media: p.media,
     shots,
+    forSale: Boolean(p.forSale),
+    salePrice: p.salePrice || undefined,
+    saleNote: p.saleNote ? t(p.saleNote, locale) : "",
   };
 }

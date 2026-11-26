@@ -162,7 +162,16 @@ export function ProjectEditor({ initial, isNew, preview }: { initial: Project; i
             <Toggle checked={p.published} onChange={(v) => up("published", v)} label="Opublikowany" />
             <Toggle checked={p.featured} onChange={(v) => up("featured", v)} label="Wyróżniony (showcase)" />
             <Toggle checked={!!p.locked} onChange={(v) => up("locked", v)} label="Strona na hasło (pokaż informację)" />
+            <Toggle checked={!!p.forSale} onChange={(v) => up("forSale", v)} label="🏷 Na sprzedaż (gotowy system)" />
           </div>
+          {p.forSale ? (
+            <>
+              <Field label="Cena" hint="Tak, jak ma się pokazać, np. „1 500 €” albo „od 2 000 €”. Puste = „Cena do ustalenia”.">
+                <input value={p.salePrice ?? ""} onChange={(e) => up("salePrice", e.target.value)} className={inputCls} placeholder="np. od 1 500 €" />
+              </Field>
+              <LocaleInput label="Oferta (co dostaje kupujący) — opcjonalnie" value={p.saleNote ?? ({} as Project["tagline"])} onChange={(v) => up("saleNote", v)} area rows={2} />
+            </>
+          ) : null}
           {p.locked ? (
             <Field label="Hasło do podglądu strony" hint="Tylko do automatycznych zrzutów: import wpisze je na stronie i zrobi zdjęcia tego, co za nim. Nigdy nie pokazuje się publicznie.">
               <input type="password" autoComplete="off" value={p.gatePassword ?? ""} onChange={(e) => up("gatePassword", e.target.value)} className={inputCls} placeholder="hasło strony" />

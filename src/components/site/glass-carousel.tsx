@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { sfx } from "@/lib/sound";
 import { morphTo } from "./morph";
+import { SaleBadge } from "./sale";
 import s from "./glass-carousel.module.css";
 
 export type WorkItem = {
@@ -19,9 +20,15 @@ export type WorkItem = {
   mobile: string;
   /** "in progress" label */
   wip?: string;
+  /** "for sale" label */
+  sale?: string;
 };
 
-type Labels = { title: string; all: string; open: string; hint: string };
+type Labels = { title: string; all: string; open: string; hint: string; sale?: string };
+
+/** the "for sale" filter pill shares the category filter's slot */
+const SALE = "\u0000sale";
+const matches = (it: WorkItem, c: string) => (c === SALE ? Boolean(it.sale) : it.category === c);
 
 const MAX = 32;
 
@@ -155,7 +162,7 @@ export function GlassCarousel({ locale, items: all, labels }: { locale: string; 
   const items = useMemo(() => all.slice(0, MAX), [all]);
   // the WebGL scene is rebuilt only when something it draws changes: a live text edit
   // (site/live-updates.tsx) brings a new list but must not blank the canvas
-  const sceneKey = items.map((i) => [i.slug, i.cover, i.mobile, i.accent, i.category].join("|")).join(" ");
+  const sceneKey = items.map((i) => [i.slug, i.cover, i.mobile, i.accent, i.category, i.sale ?? ""].join("|")).join(" ");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const scene = useMemo(() => items, [sceneKey]);
   const router = useRouter();
@@ -373,9 +380,9 @@ export function GlassCarousel({ locale, items: all, labels }: { locale: string; 
     api.current = {
       go,
       dim: (c) => {
-        scene.forEach((it, k) => (dimA[k] = c && it.category !== c ? 1 : 0));
+        scene.forEach((it, k) => (dimA[k] = c && !matches(it, c) ? 1 : 0));
         if (c) {
-          const first = scene.findIndex((it) => it.category === c);
+          const first = scene.findIndex((it) => matches(it, c));
           if (first >= 0) go(first);
         }
         wake();
@@ -527,6 +534,11 @@ export function GlassCarousel({ locale, items: all, labels }: { locale: string; 
               {c}
             </button>
           ))}
+          {labels.sale && items.some((i) => i.sale) ? (
+            <button type="button" className={`${s.saleFilter} ${cat === SALE ? s.on : ""}`} onClick={() => pick(SALE)}>
+              <i aria-hidden /> {labels.sale}
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -534,12 +546,15 @@ export function GlassCarousel({ locale, items: all, labels }: { locale: string; 
         <>
           <div className={s.info} aria-live="polite">
             <p key={`k${index}`} className={s.kicker}>
-              {cur.category} · {cur.year}
+              <span className={s.kickerText}>
+                {cur.category} · {cur.year}
+              </span>
               {cur.wip ? (
                 <span className={s.wip}>
                   <i /> {cur.wip}
                 </span>
               ) : null}
+              {cur.sale ? <SaleBadge label={cur.sale} /> : null}
             </p>
             <p className={s.nameMask}>
               <span key={`n${index}`} className={s.name}>

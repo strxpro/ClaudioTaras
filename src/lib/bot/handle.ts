@@ -309,14 +309,47 @@ function messageButtons(m: Message | undefined, current?: string): Button[][] {
   return rows.filter((r) => r.length);
 }
 
+/** First screenshot of each project, from the live site, as JPEG (Telegram shows it as a photo). */
+async function projectShots(slugs: string[], all: import("../types").Project[]) {
+  const base = site();
+  if (!/^https:\/\//.test(base)) return [];
+  const { getShots } = await import("../shots");
+  const out: import("./telegram").Upload[] = [];
+  for (const slug of slugs) {
+    const p = all.find((x) => x.slug === slug);
+    const shot = p ? (getShots(p, "pl").desktop[0] ?? p.media.desktopPoster) : undefined;
+    if (!shot) continue;
+    try {
+      const res = await fetch(shot.startsWith("http") ? shot : `${base}${shot}`, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) continue;
+      let bytes = await res.arrayBuffer();
+      let type = res.headers.get("content-type") ?? "image/webp";
+      try {
+        const sharp = (await import("sharp")).default;
+        bytes = new Uint8Array(await sharp(Buffer.from(bytes)).resize({ width: 1280, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).buffer as ArrayBuffer;
+        type = "image/jpeg";
+      } catch {}
+      out.push({ name: `${slug}.${type.includes("jpeg") ? "jpg" : "webp"}`, type, bytes });
+    } catch {}
+  }
+  return out;
+}
+
 /** New contact request → every admin's Telegram, with quick actions. */
 export async function notifyMessage(m: Message, uploads: import("./telegram").Upload[] = []) {
+  const picks = [...new Set([m.buy, ...(m.projects ?? [])].filter((x): x is string => Boolean(x)))];
+  const all = picks.length ? await db.projects({ all: true }) : [];
+  const nameOf = (slug: string) => all.find((p) => p.slug === slug)?.name ?? slug;
+  const page = (slug: string) => httpsLink(`/pl/work/${slug}`);
+  const named = (slug: string) => (page(slug) ? `<a href="${esc(page(slug)!)}">${esc(nameOf(slug))}</a>` : esc(nameOf(slug)));
   const lines = [
     `✉️ <b>Nowe zapytanie</b> — ${esc(m.name)}${m.company ? ` (${esc(m.company)})` : ""}`,
     `${esc(m.email)}${m.phone ? ` · ${esc(m.phone)}` : ""}`,
     `🧩 ${esc(m.services.join(", "))}`,
     `💰 ${esc(m.budget)} · ⏱ ${esc(m.timeline)}`,
     m.meeting ? `📅 <b>Rozmowa: ${esc(m.meeting)}</b> (czas włoski)` : "",
+    m.buy ? `🏷 <b>Chce kupić: ${named(m.buy)}</b> (na sprzedaż)` : "",
+    m.projects?.length ? `❤️ Podoba się: ${m.projects.map(named).join(", ")}` : "",
     m.website ? `🌐 ${esc(m.website)}` : "",
     "",
     `„${esc(m.message.slice(0, 1500))}”`,
@@ -333,4 +366,14 @@ export async function notifyMessage(m: Message, uploads: import("./telegram").Up
   // the photos as an album, PDFs as downloadable files, right under the request
   if (uploads.length && botEnabled())
     await Promise.all(admins().map((id) => sendUploads(id, uploads, `📎 ${m.name} · #${m.id.slice(0, 8)}`).catch((e) => console.error("[telegram] files", e))));
+  // the screens of the projects they picked, as an album (what they mean by "like this")
+  if (picks.length && botEnabled()) {
+    const shots = await projectShots(picks.slice(0, 4), all).catch(() => []);
+    if (shots.length)
+      await Promise.all(
+        admins().map((id) =>
+          sendUploads(id, shots, `${m.buy ? "🏷" : "❤️"} ${picks.slice(0, 4).map(nameOf).join(", ")} · ${m.name} · #${m.id.slice(0, 8)}`).catch((e) => console.error("[telegram] picks", e)),
+        ),
+      );
+  }
 }

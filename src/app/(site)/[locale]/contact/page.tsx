@@ -5,7 +5,9 @@ import { getSiteDict } from "@/lib/site-dict";
 import { db } from "@/lib/db";
 import { maskEmail, maskPhone } from "@/lib/masked";
 import { Masked } from "@/components/site/masked";
-import { ContactFlow } from "@/components/story/contact-flow";
+import { ContactFlow, type PickProject } from "@/components/story/contact-flow";
+import { getShots } from "@/lib/shots";
+import { thumb } from "@/lib/thumb";
 import story from "@/components/story/story.module.css";
 import p from "../pages.module.css";
 
@@ -24,7 +26,20 @@ export default async function Contact({ params }: Params) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const dict = await getSiteDict(locale as Locale);
-  const settings = await db.settings();
+  const [settings, all] = await Promise.all([db.settings(), db.projects()]);
+  // the "which project do you like?" step: every published project with a small screenshot
+  const projects: PickProject[] = all
+    .filter((p) => p.published)
+    .map((p) => {
+      const sh = getShots(p, locale as Locale);
+      return {
+        slug: p.slug,
+        name: p.name,
+        category: dict.categories[p.category] ?? p.category,
+        cover: thumb(sh.desktop[0] ?? p.media.desktopPoster ?? "", 384),
+        sale: p.forSale ? dict.sale.badge : undefined,
+      };
+    });
   const contacts = [
     ...(settings.phones?.length ? settings.phones : [{ label: "PL", number: settings.phone }]).filter((x) => x.number).map((x) => maskPhone(x.number, x.label)),
     maskEmail(settings.email),
@@ -61,6 +76,7 @@ export default async function Contact({ params }: Params) {
             locale={locale}
             preset={[0]}
             compact
+            projects={projects}
             availability={{ available: settings.available, busyUntil: settings.busyUntil || undefined, busyNote: settings.busyNote || undefined, callDays: settings.callDays, callHours: settings.callHours }}
           />
         </div>

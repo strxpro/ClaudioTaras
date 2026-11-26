@@ -4681,3 +4681,168 @@
     box-shadow: 0 0 0 5px rgba(255, 90, 54, 0);
   }
 }
+
+/* "for sale" tag on a project row (the badge itself: site/sale.module.css) */
+.saleTag {
+  margin-left: 10px;
+  font-size: 10px;
+  vertical-align: 2px;
+}
+
+/* ---- contact: "which project do you like?" — the projects' own screens, tap up to three */
+.pickCount {
+  margin-left: 6px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.pickGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 900px;
+  max-height: min(52vh, 470px);
+  margin: 26px auto 0;
+  padding: 4px 4px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* the list fades out at the bottom: there's more below */
+  mask-image: linear-gradient(180deg, #000 calc(100% - 46px), transparent);
+}
+.pickCard {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 7px 7px 11px;
+  border: 1px solid rgba(23, 19, 31, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+  font-family: var(--text, var(--sans));
+  text-align: left;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(22px) scale(0.97);
+  animation: optIn 0.65s var(--ease) forwards;
+  animation-delay: calc(0.08s + var(--i, 0) * 0.04s);
+  transition:
+    background 0.4s var(--ease),
+    color 0.4s var(--ease),
+    border-color 0.4s,
+    box-shadow 0.45s var(--ease),
+    translate 0.45s var(--ease);
+}
+.pickCard:hover {
+  translate: 0 -3px;
+  border-color: rgba(23, 19, 31, 0.22);
+  box-shadow: 0 18px 36px -22px rgba(23, 19, 31, 0.5);
+}
+.pickImg {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #e7e3dc;
+}
+.pickImg img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: top;
+  transition: transform 0.7s var(--ease), filter 0.5s;
+}
+.pickCard:hover .pickImg img {
+  transform: scale(1.05);
+}
+.pickSale {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  font-size: 9px;
+  padding: 4px 8px 4px 6px;
+}
+.pickTick {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  box-shadow: 0 8px 18px -6px rgba(255, 90, 54, 0.8);
+  transform: scale(0) rotate(-40deg);
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pickName {
+  padding: 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.pickCat {
+  padding: 0 4px;
+  font-size: 12px;
+  opacity: 0.55;
+}
+.pickOn {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  box-shadow: 0 18px 36px -20px rgba(23, 19, 31, 0.7);
+}
+.pickOn .pickImg {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.pickOn .pickTick {
+  transform: scale(1) rotate(0deg);
+}
+.flowCompact .pickGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 18px;
+}
+@media (max-width: 768px) {
+  .pickGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 56vh;
+  }
+  .pickName {
+    font-size: 14px;
+  }
+}
+
+/* ---- contact: came from a project's "for sale" offer */
+.buyChip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0 auto 14px;
+  font-family: var(--text, var(--sans));
+  font-size: 15px;
+  font-weight: 600;
+}
+.buyChip button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(23, 19, 31, 0.08);
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}

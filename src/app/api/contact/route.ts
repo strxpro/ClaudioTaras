@@ -18,6 +18,9 @@ const schema = z.object({
   locale: z.string().max(5).default("en"),
   hp: z.string().optional().default(""),
   meeting: z.string().max(40).optional().default(""),
+  // "which project do you like?" (slugs) and the project for sale they want to buy
+  projects: z.array(z.string().regex(/^[a-z0-9-]{1,80}$/)).max(6).optional().default([]),
+  buy: z.string().regex(/^[a-z0-9-]{0,80}$/).optional().default(""),
 });
 
 // Naive in-memory rate limit: 5 requests / 10 min per IP (good enough for a single instance).
@@ -64,6 +67,11 @@ export async function POST(request: Request) {
     }
   }
 
+  // only real, published projects
+  const known = new Set((await db.projects()).filter((p) => p.published).map((p) => p.slug));
+  const liked = [...new Set(data.projects.filter((s) => known.has(s)))];
+  const buy = known.has(data.buy) ? data.buy : "";
+
   const message = {
     id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
@@ -80,6 +88,8 @@ export async function POST(request: Request) {
     message: data.message,
     ...(data.meeting ? { meeting: data.meeting } : {}),
     ...(attachments.length ? { attachments } : {}),
+    ...(liked.length ? { projects: liked } : {}),
+    ...(buy ? { buy } : {}),
   };
   await db.saveMessage(message);
   // e-mail (Resend) and Telegram — after the response, the visitor never waits for them

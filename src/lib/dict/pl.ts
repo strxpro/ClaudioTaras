@@ -100,6 +100,7 @@ const pl: Dictionary = {
     event: "Wydarzenie",
   },
   status: { live: "Online", local: "Lokalnie", private: "Prywatny", wip: "W trakcie realizacji" },
+  sale: {"badge":"Na sprzedaż","kicker":"Gotowy system","title":"Ten projekt może być Twój.","lead":"Gotowy, sprawdzony system. Dopasuję go do Twojej marki i uruchomię na Twojej domenie — w kilka dni, nie miesięcy.","price":"Cena","priceAsk":"Cena do ustalenia","included":"Co dostajesz","standard":["Cały kod i panel administracyjny","Twoje logo, kolory i treści","Uruchomienie na Twojej domenie","Szkolenie i 30 dni wsparcia"],"features":"Już w środku","cta":"Porozmawiajmy o tym projekcie","whatsapp":"Zapytaj na WhatsAppie","waText":"Cześć Claudio, interesuje mnie projekt {name}, który jest na sprzedaż.","jump":"Zobacz ofertę"},
   services: {
     eyebrow: "Usługi",
     title: "Jeden partner od pierwszego pomysłu do pierwszego klienta.",
@@ -278,7 +279,7 @@ const pl: Dictionary = {
       }
     },
     contact: {
-      steps: ["Czego potrzebujesz", "Twój pomysł", "Termin", "E-mail"],
+      steps: ["Czego potrzebujesz", "Inspiracja", "Twój pomysł", "Termin", "E-mail"],
       q1: "Co razem budujemy?",
       opts1: ["Strona internetowa", "Sklep internetowy", "Aplikacja dla firmy", "System do zarządzania zespołem", "Branding", "Marketing i SEO"],
       q2: "Masz już konkretny pomysł?",
@@ -298,7 +299,12 @@ const pl: Dictionary = {
       sentText: "Odpiszę w ciągu 24 godzin. Jak się śpieszysz, napisz na WhatsAppie.",
       again: "Nowe zapytanie",
       fileTooBig: "Plik jest za duży (max 8 MB)",
-      pick: "Wybierz przynajmniej jedną rzecz"
+      pick: "Wybierz przynajmniej jedną rzecz",
+      qLike: "Który projekt najbardziej Ci się podoba?",
+      likeHint: "Wybierz do 3 — pokażą mi Twój styl.",
+      likeSkip: "Pomiń",
+      buyChip: "Chcę kupić: {name}",
+      buyService: "Gotowy projekt"
     },
     whatsapp: {
       greeting: "Cześć! 👋 Napisz, czego potrzebujesz, a odpiszę na WhatsAppie.",

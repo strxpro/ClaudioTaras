@@ -98,6 +98,7 @@ const en = {
     event: "Event",
   },
   status: { live: "Live", local: "Local build", private: "Private", wip: "In progress" },
+  sale: {"badge":"For sale","kicker":"Ready-made system","title":"This one can be yours.","lead":"A finished, tested system. I adapt it to your brand and launch it on your domain — in days, not months.","price":"Price","priceAsk":"Price on request","included":"What you get","standard":["The full code and admin panel","Your logo, colours and content","Launch on your domain","Training + 30 days of support"],"features":"Already built in","cta":"Let’s talk about this project","whatsapp":"Ask on WhatsApp","waText":"Hi Claudio, I'm interested in the project {name} that's for sale.","jump":"See the offer"},
   services: {
     eyebrow: "Services",
     title: "One partner from first idea to the first customer.",
@@ -292,7 +293,7 @@ const en = {
       }
     },
     contact: {
-      steps: ["What you need", "Your idea", "Timing", "Email"],
+      steps: ["What you need", "Inspiration", "Your idea", "Timing", "Email"],
       q1: "What are we building?",
       opts1: ["Website", "Online shop", "Business app", "Team management system", "Branding", "Marketing & SEO"],
       q2: "Do you already have a clear idea?",
@@ -312,7 +313,12 @@ const en = {
       sentText: "I'll write back within 24 hours. In a hurry? Message me on WhatsApp.",
       again: "New request",
       fileTooBig: "File too large (max 8 MB)",
-      pick: "Pick at least one"
+      pick: "Pick at least one",
+      qLike: "Which project do you like most?",
+      likeHint: "Pick up to 3 — they show me your style.",
+      likeSkip: "Skip",
+      buyChip: "Interested in buying: {name}",
+      buyService: "Ready-made project"
     },
     whatsapp: {
       greeting: "Hi! 👋 Tell me what you need and I'll reply on WhatsApp.",

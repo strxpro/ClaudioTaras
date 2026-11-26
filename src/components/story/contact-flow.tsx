@@ -5,6 +5,7 @@ import type { Dictionary } from "@/lib/dict";
 import type { Locale } from "@/lib/i18n";
 import { sfx } from "@/lib/sound";
 import { DayPicker } from "./day-picker";
+import { SaleBadge } from "@/components/site/sale";
 import s from "./story.module.css";
 
 /** Line icons for the answer cards (24×24, stroke). */
@@ -30,7 +31,12 @@ const ICONS = [
 ];
 
 export type Availability = { available: boolean; busyUntil?: string; busyNote?: string; callDays?: number[]; callHours?: string[] };
-type Props = { dict: Dictionary; locale: Locale; preset: number[]; availability?: Availability; compact?: boolean };
+/** a project the visitor can point at ("I like this one") — cover = small screenshot */
+export type PickProject = { slug: string; name: string; category: string; cover: string; sale?: string };
+type Props = { dict: Dictionary; locale: Locale; preset: number[]; availability?: Availability; compact?: boolean; projects?: PickProject[] };
+
+const LAST = 4; // need → inspiration → idea → timing → e-mail
+const MAX_LIKES = 3;
 
 /** The next call days: from tomorrow, or the day after "busy until", on the chosen weekdays. */
 function callDays(a: Availability, count: number) {
@@ -61,13 +67,31 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
  * a few lines or a file, then it sends. Single-choice steps move on by themselves; "back" and the
  * progress bar are always there.
  */
-export function ContactFlow({ dict, locale, preset, availability, compact }: Props) {
+export function ContactFlow({ dict, locale, preset, availability, compact, projects = [] }: Props) {
   const fc = compact ? ` ${s.flowCompact}` : "";
   const st = dict.story;
   const c = st.contact;
   const f = st.footer;
   const [step, setStep] = useState(0);
   const [needs, setNeeds] = useState<number[]>(preset);
+  // projects the visitor likes (slugs) and the one for sale they came to buy (?buy=<slug> from its page)
+  const [liked, setLiked] = useState<string[]>([]);
+  const [buy, setBuy] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    const b = q.get("buy") ?? "";
+    const p = q.get("project") ?? "";
+    const pick = [b, p].filter((x) => x && projects.some((pr) => pr.slug === x));
+    if (b && pick.includes(b)) setBuy(b);
+    if (pick.length) setLiked([...new Set(pick)]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const buyName = projects.find((p) => p.slug === buy)?.name ?? "";
+  // the one they came to buy first, then the other projects for sale, then the rest
+  const ordered = useMemo(
+    () => [...projects].sort((a, b) => Number(b.slug === buy) - Number(a.slug === buy) || Number(Boolean(b.sale)) - Number(Boolean(a.sale))),
+    [projects, buy],
+  );
   const [idea, setIdea] = useState(-1);
   const [time, setTime] = useState(-1);
   const [email, setEmail] = useState("");
@@ -140,7 +164,7 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
   useEffect(() => setNeeds((n) => (n.length ? n : preset)), [preset]);
 
   useEffect(() => {
-    if (step === 3) setTimeout(() => input.current?.focus({ preventScroll: true }), 350);
+    if (step === LAST) setTimeout(() => input.current?.focus({ preventScroll: true }), 350);
   }, [step]);
 
   // the bubble rides on the end of what is typed
@@ -160,7 +184,10 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
 
   const go = (to: number) => {
     setErr("");
-    setStep(Math.max(0, Math.min(3, to)));
+    // no projects to show → the inspiration step is skipped both ways
+    let next = Math.max(0, Math.min(LAST, to));
+    if (next === 1 && !projects.length) next = to > step ? 2 : 0;
+    setStep(next);
   };
   const pickOne = (set: (v: number) => void, v: number, next: number) => {
     sfx("tap");
@@ -172,13 +199,17 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
     if (state === "sending") return;
     setState("sending");
     const payload = {
-      services: needs.map((n) => c.opts1[n]),
+      services: [...(buy ? [c.buyService] : []), ...needs.map((n) => c.opts1[n])].slice(0, 10),
       budget: "—",
       timeline: time >= 0 ? c.opts3[time] : "—",
       name: email.split("@")[0],
       email: email.trim(),
-      message: [idea >= 0 ? `${c.q2} ${c.opts2[idea]}` : "", withExtras && note.trim() ? note.trim() : f.message].filter(Boolean).join("\n\n"),
+      message: [buyName ? c.buyChip.replace("{name}", buyName) : "", idea >= 0 ? `${c.q2} ${c.opts2[idea]}` : "", withExtras && note.trim() ? note.trim() : f.message].filter(Boolean).join("\n\n"),
       locale,
+      // the call slot picked at the start (it used to stay in the browser)
+      meeting: when || "",
+      projects: liked,
+      buy,
     };
     const body = new FormData();
     body.set("payload", JSON.stringify(payload));
@@ -197,6 +228,8 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
 
   const reset = () => {
     setStep(0);
+    setLiked([]);
+    setBuy("");
     setIdea(-1);
     setTime(-1);
     setEmail("");
@@ -210,7 +243,7 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
   const bubble = state === "sent" ? b.sent : state === "sending" ? b.sending : state === "error" ? b.error : !email ? b.idle : valid ? b.valid : b.typing;
   const tilt = ((bubble.length * 7) % 9) - 4;
   // answers as cards: a line icon, the words, and a tick that pops in when chosen
-  const options = (list: string[], on: (k: number) => boolean, click: (k: number) => void, multi = false) => (
+  const options = (icons: string[], list: string[], on: (k: number) => boolean, click: (k: number) => void, multi = false) => (
     <div className={s.optGrid} role={multi ? "group" : "radiogroup"} data-count={list.length}>
       {list.map((o, k) => (
         <button
@@ -224,7 +257,7 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
         >
           <span className={s.optIcon} aria-hidden>
             <svg viewBox="0 0 24 24">
-              <path d={ICON[ICONS[step]?.[k] ?? "web"]} />
+              <path d={ICON[icons[k] ?? "web"]} />
             </svg>
           </span>
           <span className={s.optText}>{o}</span>
@@ -261,9 +294,21 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
     </p>
   ) : null;
 
+  // came from a project's "for sale" offer: which one, with ✕ to drop it
+  const buyLine = buyName ? (
+    <p className={s.buyChip}>
+      <SaleBadge label={projects.find((p) => p.slug === buy)?.sale || c.buyService} />
+      <span>{c.buyChip.replace("{name}", buyName)}</span>
+      <button type="button" aria-label="✕" onClick={() => setBuy("")}>
+        ✕
+      </button>
+    </p>
+  ) : null;
+
   if (when === null)
     return (
       <div ref={box} className={`${s.flow} ${s.stepIn}${fc}`}>
+        {buyLine}
         {availLine}
         <h3 className={`${s.serif} ${s.question}`}>{w.qDate}</h3>
         <p className={s.whenHint}>{w.dateHint}</p>
@@ -291,10 +336,11 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
           📅 {w.call}: {whenLabel(when)} <span aria-hidden>✎</span>
         </button>
       ) : null}
+      {buyLine}
       <div className={s.progress} aria-hidden>
         {c.steps.map((_, k) => (
-          <span key={k} className={step > k || (k === 3 && valid) ? "done" : ""}>
-            <i style={{ transform: step > k || (k === 3 && valid) ? "scaleX(1)" : step === k ? "scaleX(0.35)" : undefined }} />
+          <span key={k} className={step > k || (k === LAST && valid) ? "done" : ""}>
+            <i style={{ transform: step > k || (k === LAST && valid) ? "scaleX(1)" : step === k ? "scaleX(0.35)" : undefined }} />
           </span>
         ))}
       </div>
@@ -303,7 +349,7 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
           ← {c.back}
         </button>
         <span>
-          {step + 1} / 4 · {c.steps[step]}
+          {step + 1} / {c.steps.length} · {c.steps[step]}
         </span>
       </div>
 
@@ -312,6 +358,7 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
           <>
             <h3 className={`${s.serif} ${s.question}`}>{c.q1}</h3>
             {options(
+              ICONS[0],
               c.opts1,
               (k) => needs.includes(k),
               (k) => {
@@ -329,17 +376,67 @@ export function ContactFlow({ dict, locale, preset, availability, compact }: Pro
         ) : null}
         {step === 1 ? (
           <>
-            <h3 className={`${s.serif} ${s.question}`}>{c.q2}</h3>
-            {options(c.opts2, (k) => idea === k, (k) => pickOne(setIdea, k, 2))}
+            <h3 className={`${s.serif} ${s.question}`}>{c.qLike}</h3>
+            <p className={s.whenHint}>
+              {c.likeHint} <b className={s.pickCount}>{liked.length ? `${liked.length}/${MAX_LIKES}` : ""}</b>
+            </p>
+            {/* the projects' own screens: tap up to three (scrolls inside; Lenis leaves it alone) */}
+            <div className={s.pickGrid} role="group" aria-label={c.qLike} data-lenis-prevent>
+              {ordered.map((p, k) => {
+                const on = liked.includes(p.slug);
+                return (
+                  <button
+                    key={p.slug}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    className={`${s.pickCard} ${on ? s.pickOn : ""}`}
+                    style={{ ["--i" as string]: Math.min(k, 12) } as CSSProperties}
+                    onClick={() => {
+                      sfx("tick");
+                      setErr("");
+                      setLiked((cur) => (cur.includes(p.slug) ? cur.filter((x) => x !== p.slug) : cur.length >= MAX_LIKES ? [...cur.slice(1), p.slug] : [...cur, p.slug]));
+                    }}
+                  >
+                    <span className={s.pickImg}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {p.cover ? <img src={p.cover} alt="" loading="lazy" decoding="async" /> : null}
+                      {p.sale ? <SaleBadge label={p.sale} className={s.pickSale} /> : null}
+                      <span className={s.pickTick} aria-hidden>
+                        ♥
+                      </span>
+                    </span>
+                    <span className={s.pickName}>{p.name}</span>
+                    <span className={s.pickCat}>{p.category}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className={s.flowNext}>
+              {!liked.length ? (
+                <button type="button" className={s.backBtn} onClick={() => go(2)}>
+                  {c.likeSkip} →
+                </button>
+              ) : null}
+              <button type="button" className={s.cta} onClick={() => go(2)}>
+                {c.next} →
+              </button>
+            </div>
           </>
         ) : null}
         {step === 2 ? (
           <>
-            <h3 className={`${s.serif} ${s.question}`}>{c.q3}</h3>
-            {options(c.opts3, (k) => time === k, (k) => pickOne(setTime, k, 3))}
+            <h3 className={`${s.serif} ${s.question}`}>{c.q2}</h3>
+            {options(ICONS[1], c.opts2, (k) => idea === k, (k) => pickOne(setIdea, k, 3))}
           </>
         ) : null}
         {step === 3 ? (
+          <>
+            <h3 className={`${s.serif} ${s.question}`}>{c.q3}</h3>
+            {options(ICONS[2], c.opts3, (k) => time === k, (k) => pickOne(setTime, k, 4))}
+          </>
+        ) : null}
+        {step === LAST ? (
           <>
             <h3 className={`${s.serif} ${s.question}`} style={{ fontSize: "clamp(22px, 2.4vw, 32px)", fontFamily: "var(--sans)", textTransform: "none", fontWeight: 700 }}>
               {c.q4}

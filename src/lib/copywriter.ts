@@ -66,6 +66,7 @@ export async function fillTranslations(p: Project): Promise<{ project: Project; 
     if (missing(v)) items[key] = { text: v[best(v)!]!, from: best(v)! };
   };
   (["tagline", "summary", "challenge", "solution", "role"] as const).forEach((k) => take(k, p[k]));
+  if (p.forSale && p.saleNote) take("saleNote", p.saleNote);
   p.features.forEach((f, i) => take(`feature${i}`, f));
   p.results.forEach((r, i) => take(`result${i}`, r.label));
   const keys = Object.keys(items);
@@ -79,6 +80,7 @@ export async function fillTranslations(p: Project): Promise<{ project: Project; 
       const keep = (old: L10n) => Object.fromEntries(locales.map((l) => [l, old[l]?.trim() ? old[l] : v[l]])) as L10n;
       if (k.startsWith("feature")) out.features[Number(k.slice(7))] = keep(out.features[Number(k.slice(7))]);
       else if (k.startsWith("result")) out.results[Number(k.slice(6))].label = keep(out.results[Number(k.slice(6))].label);
+      else if (k === "saleNote") out.saleNote = keep(out.saleNote ?? ({} as L10n));
       else out[k as "tagline"] = keep(out[k as "tagline"]);
     }
   }

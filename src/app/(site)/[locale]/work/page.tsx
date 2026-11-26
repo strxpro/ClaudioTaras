@@ -41,12 +41,13 @@ export default async function Works({ params }: Params) {
       cover: cover ? thumb(cover, 1080) : "",
       mobile: mobile ? thumb(mobile, 640) : "",
       wip: p.status === "wip" ? dict.status.wip : undefined,
+      sale: p.forSale ? dict.sale.badge : undefined,
     };
   });
 
   return (
     <main id="main">
-      <GlassCarousel locale={locale} items={items} labels={{ title: dict.work.allProjects, all: dict.work.filterAll, open: dict.work.viewCase, hint: dict.story.stats.hint }} />
+      <GlassCarousel locale={locale} items={items} labels={{ title: dict.work.allProjects, all: dict.work.filterAll, open: dict.work.viewCase, hint: dict.story.stats.hint, sale: dict.sale.badge }} />
     </main>
   );
 }

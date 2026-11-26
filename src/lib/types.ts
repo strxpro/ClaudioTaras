@@ -46,6 +46,12 @@ export type Project = {
   gatePassword?: string;
   featured: boolean;
   published: boolean;
+  /** A finished system Claudio sells as it is (adapted to the buyer): a "for sale" badge everywhere + a sale section on its page. */
+  forSale?: boolean;
+  /** Free text, e.g. "od 1 500 €" — shown as said; empty = "price on request". */
+  salePrice?: string;
+  /** What the buyer gets / a short pitch, in 6 languages (optional). */
+  saleNote?: L10n;
   order: number;
   updatedAt: string;
 };
@@ -71,6 +77,10 @@ export type Message = {
   notes?: string;
   /** Files the client attached (uploaded images / PDFs). */
   attachments?: string[];
+  /** Projects the visitor picked as "I like this" (slugs). */
+  projects?: string[];
+  /** A project for sale the visitor wants to buy (slug). */
+  buy?: string;
   /** Replies sent to the client from the admin panel or Telegram. */
   replies?: { at: string; text: string; via: "admin" | "telegram" }[];
 };

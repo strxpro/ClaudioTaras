@@ -519,3 +519,237 @@
     box-shadow: 0 0 0 5px rgba(255, 90, 54, 0);
   }
 }
+
+/* ---------------------------------------------------------------- for sale (project.forSale) */
+/* the sticker sits on the bowed foot of the hero picture, right side */
+.seal {
+  position: absolute;
+  right: max(var(--gutter, 40px), 4vw);
+  top: calc(72% - 64px);
+  z-index: 3;
+}
+@media (max-width: 768px) {
+  .seal {
+    right: 18px;
+    top: calc(72% - 104px);
+  }
+}
+.saleJump {
+  justify-self: start;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.saleJump > span:last-child {
+  border-bottom: 1px solid rgba(23, 19, 31, 0.3);
+  transition: border-color 0.3s;
+}
+.saleJump:hover > span:last-child {
+  border-color: var(--accent);
+}
+.sale {
+  position: relative;
+  padding: 14vh 40px;
+  background: #14111b;
+  color: var(--paper);
+  overflow: hidden;
+  scroll-margin-top: 40px;
+}
+.sale::before {
+  /* a warm glow of the sale colour behind the offer */
+  content: "";
+  position: absolute;
+  width: 70vw;
+  height: 70vw;
+  left: -20vw;
+  top: -30vw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 90, 54, 0.22), transparent 62%);
+  pointer-events: none;
+}
+.saleInner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 6vw;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+.saleHead {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 22px;
+}
+.saleTitle {
+  margin: 0;
+  font-family: var(--font-archivo), "Arial Narrow", sans-serif;
+  font-size: clamp(48px, 6.6vw, 112px);
+  font-weight: 800;
+  font-stretch: 72%;
+  line-height: 0.88;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+.saleLead {
+  max-width: 520px;
+  margin: 0;
+  font-size: clamp(17px, 1.35vw, 21px);
+  line-height: 1.45;
+  opacity: 0.78;
+}
+.salePrice {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.salePrice span {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+.salePrice b {
+  font-family: var(--font-archivo), sans-serif;
+  font-size: clamp(34px, 3.6vw, 58px);
+  font-weight: 800;
+  font-stretch: 80%;
+  line-height: 1;
+  color: var(--accent);
+}
+.saleActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.saleCta,
+.saleWa {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 26px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.5s var(--ease), background 0.3s, color 0.3s;
+}
+.saleCta {
+  background: var(--accent);
+  color: #fff;
+}
+.saleCta span {
+  transition: transform 0.4s var(--ease);
+}
+.saleCta:hover {
+  transform: translateY(-2px);
+  background: var(--paper);
+  color: var(--ink);
+}
+.saleCta:hover span {
+  transform: translateX(4px);
+}
+.saleWa {
+  border: 1px solid rgba(242, 240, 236, 0.22);
+  color: var(--paper);
+}
+.saleWa:hover {
+  transform: translateY(-2px);
+  background: #25d366;
+  border-color: #25d366;
+  color: #08130c;
+}
+.saleLists {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.saleLists h3 {
+  margin: 18px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+.saleLists h3:first-child {
+  margin-top: 0;
+}
+.saleList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saleList li {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  padding: 14px 0;
+  border-top: 1px solid rgba(242, 240, 236, 0.14);
+  font-size: clamp(16px, 1.25vw, 19px);
+  line-height: 1.35;
+}
+.saleList i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+.saleFeatures i {
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+}
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.ctaGhost {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 30px;
+  padding: 16px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.5s var(--ease), background 0.3s, color 0.3s;
+}
+.ctaGhost:hover {
+  transform: translateY(-2px);
+  background: #fff;
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  .saleInner {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .sale {
+    padding: 11vh 22px;
+  }
+  .saleCta,
+  .saleWa {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}

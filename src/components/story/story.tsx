@@ -26,6 +26,7 @@ import { whenNear, whenStill } from "@/lib/when-still";
 import { scrollPos, viewH } from "@/lib/scroll-pos";
 import type { MaskedContact } from "@/lib/masked";
 import { Masked } from "@/components/site/masked";
+import { SaleBadge } from "@/components/site/sale";
 
 export type StoryProject = {
   slug: string;
@@ -41,6 +42,10 @@ export type StoryProject = {
   status: string;
   /** "in progress" label when the project is still being built */
   wip?: string;
+  /** "for sale" label when it's a finished system Claudio sells */
+  sale?: string;
+  /** a small copy of the cover (contact form's project picker) */
+  small?: string;
   logo?: string;
   /** the phone recording (mp4), played on the 3D phone */
   mobVideo?: string;
@@ -123,6 +128,7 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
         footer: p.status,
         img: p.cover,
         accent: p.accent,
+        sale: p.sale,
       })),
     [projects],
   );
@@ -206,6 +212,7 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
   };
   // voice pill → first contact step (Sito / App / Gestionale → options 0, 2, 3)
   const preset = useMemo(() => [[0], [2], [3]][service] ?? [0], [service]);
+  const pickProjects = useMemo(() => projects.map((p) => ({ slug: p.slug, name: p.name, category: p.category, cover: p.small || p.cover, sale: p.sale })), [projects]);
 
   // ------------------------------------------------------------ the engine (no layout reads per frame)
   useEffect(() => {
@@ -1095,6 +1102,7 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
                           <i /> {p.wip}
                         </span>
                       ) : null}
+                      {p.sale ? <SaleBadge label={p.sale} className={s.saleTag} /> : null}
                     </p>
                     <p className={s.rowTitle}>{p.name}</p>
                   </div>
@@ -1345,7 +1353,7 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
         </p>
         <p className={s.fPitch}>{st.footer.pitch}</p>
         <div className={s.formZone} style={{ padding: 0 }}>
-          <ContactFlow dict={dict} locale={locale} preset={preset} availability={availability} />
+          <ContactFlow dict={dict} locale={locale} preset={preset} availability={availability} projects={pickProjects} />
         </div>
         <div className={s.fContacts}>
           {contacts.map((c) => (

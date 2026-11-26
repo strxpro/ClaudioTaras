@@ -13,6 +13,8 @@ import { BackButton } from "@/components/site/back-button";
 import { CaseMedia } from "@/components/site/case-media";
 import { CaseNext } from "@/components/site/case-next";
 import { Zoomable } from "@/components/media/zoomable";
+import { SaleBadge, SaleSeal } from "@/components/site/sale";
+import { WaIcon } from "@/components/story/contact-flow";
 import c from "./case.module.css";
 
 export const revalidate = 3600;
@@ -62,6 +64,15 @@ export default async function CaseStudy({ params }: Params) {
 
   const words = project.name.split(" ");
 
+  // a finished system for sale: sticker on the hero, an offer right under the intro, the talk buttons
+  const sale = project.forSale;
+  const settings = sale ? await db.settings() : null;
+  const wa = (settings?.phone ?? "").replace(/\D/g, "");
+  const buyHref = `/${locale}/contact?buy=${project.slug}`;
+  const waHref = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(dict.sale.waText.replace("{name}", project.name))}` : "";
+  const features = project.features.map((f) => L(f)).filter(Boolean);
+  const saleNote = project.saleNote ? L(project.saleNote) : "";
+
   return (
     <main id="main" className={c.page}>
       <CaseReady />
@@ -79,6 +90,7 @@ export default async function CaseStudy({ params }: Params) {
           <LazyVideo className={mobCover ? c.deskOnly : ""} webm={project.media.desktopWebm} mp4={project.media.desktopMp4} rootMargin="0px" />
           {mobCover && project.media.mobileMp4 ? <LazyVideo className={c.mobOnly} webm={project.media.mobileWebm} mp4={project.media.mobileMp4} rootMargin="0px" /> : null}
         </div>
+        {sale ? <SaleSeal label={dict.sale.badge} href="#sale" className={c.seal} /> : null}
         {/* under the picture, on the paper: what it is, then the name — solid ink, one line where it fits */}
         <div className={c.titleBlock}>
           <p className={c.tags}>
@@ -105,6 +117,14 @@ export default async function CaseStudy({ params }: Params) {
           {L(project.tagline)}
         </p>
         <div className={c.aside}>
+          {sale ? (
+            <a href="#sale" className={c.saleJump}>
+              <SaleBadge label={dict.sale.badge} />
+              <span>
+                {project.salePrice || dict.sale.priceAsk} · {dict.sale.jump} ↓
+              </span>
+            </a>
+          ) : null}
           <dl className={c.facts}>
             {meta.map(([k, v]) =>
               v ? (
@@ -132,6 +152,56 @@ export default async function CaseStudy({ params }: Params) {
           {project.locked ? <p className={c.summary}>{dict.work.locked}</p> : null}
         </div>
       </section>
+
+      {sale ? (
+        <section id="sale" data-theme="dark" className={c.sale}>
+          <div className={c.saleInner}>
+            <div className={c.saleHead} data-reveal>
+              <SaleBadge label={dict.sale.kicker} />
+              <h2 className={c.saleTitle}>{dict.sale.title}</h2>
+              <p className={c.saleLead}>{saleNote || dict.sale.lead}</p>
+              <p className={c.salePrice}>
+                <span>{dict.sale.price}</span>
+                <b>{project.salePrice || dict.sale.priceAsk}</b>
+              </p>
+              <div className={c.saleActions}>
+                <Link href={buyHref} className={c.saleCta}>
+                  {dict.sale.cta} <span aria-hidden>→</span>
+                </Link>
+                {waHref ? (
+                  <a href={waHref} target="_blank" rel="noopener noreferrer" className={c.saleWa}>
+                    <WaIcon size={18} /> {dict.sale.whatsapp}
+                  </a>
+                ) : null}
+              </div>
+            </div>
+            <div className={c.saleLists}>
+              <h3>{dict.sale.included}</h3>
+              <ul className={c.saleList}>
+                {dict.sale.standard.map((x, i) => (
+                  <li key={x} style={{ ["--i" as string]: i }}>
+                    <i aria-hidden>✓</i>
+                    {x}
+                  </li>
+                ))}
+              </ul>
+              {features.length ? (
+                <>
+                  <h3>{dict.sale.features}</h3>
+                  <ul className={`${c.saleList} ${c.saleFeatures}`}>
+                    {features.map((x, i) => (
+                      <li key={x} style={{ ["--i" as string]: i }}>
+                        <i aria-hidden>✦</i>
+                        {x}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* the live recording on a laptop and a phone */}
       <section data-theme="light" className={c.devices}>
@@ -202,9 +272,20 @@ export default async function CaseStudy({ params }: Params) {
 
       {/* live CTA */}
       <section data-theme="light" className={c.cta}>
-        <h2>{project.url ? dict.work.liveTitle : dict.work.demo}</h2>
-        <p>{dict.work.liveText}</p>
-        {project.url ? (
+        <h2>{sale ? dict.sale.badge : project.url ? dict.work.liveTitle : dict.work.demo}</h2>
+        <p>{sale ? `${project.salePrice || dict.sale.priceAsk} · ${dict.sale.kicker}` : dict.work.liveText}</p>
+        {sale ? (
+          <div className={c.ctaRow}>
+            <Link href={buyHref} className={c.ctaBtn}>
+              {dict.sale.cta} →
+            </Link>
+            {project.url ? (
+              <VisitLink url={project.url} name={project.name} color="#0a0a0a" light={false} className={c.ctaGhost}>
+                {dict.work.visit} ↗
+              </VisitLink>
+            ) : null}
+          </div>
+        ) : project.url ? (
           <VisitLink url={project.url} name={project.name} color="#0a0a0a" light={false} className={c.ctaBtn}>
             {dict.work.visit} ↗
           </VisitLink>
