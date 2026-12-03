@@ -58,7 +58,7 @@ export async function saveProject(project: Project) {
   const all = await db.projects({ all: true });
   const clash = all.find((p) => p.slug === project.slug && p.id !== project.id);
   if (clash) return { error: `Adres „${project.slug}” jest już zajęty przez „${clash.name}”.` };
-  if (!all.some((p) => p.id === project.id)) project.order = all.length + 1;
+  const isNew = !all.some((p) => p.id === project.id);
   // empty languages are translated automatically (AI) — saving never fails because of it
   let filled = 0;
   try {
@@ -66,7 +66,9 @@ export async function saveProject(project: Project) {
     project = r.project;
     filled = r.filled;
   } catch {}
-  await db.saveProject(project);
+  // a new project goes on top, the others move down (newest first)
+  if (isNew) await db.addOnTop(project);
+  else await db.saveProject(project);
   refresh();
   return { ok: true, slug: project.slug, filled };
 }

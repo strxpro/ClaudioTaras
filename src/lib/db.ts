@@ -171,6 +171,25 @@ export const db = {
     });
   },
 
+  /**
+   * A new project goes on top (order 1) and every other one moves a place down: the newest work is
+   * always shown first. One bulk write, so open pages refresh once.
+   */
+  async addOnTop(project: Project) {
+    const now = new Date().toISOString();
+    project.updatedAt = now;
+    project.createdAt ??= now;
+    project.order = 1;
+    const rest = (await this.projects({ all: true })).filter((p) => p.id !== project.id).map((p, i) => ({ ...p, order: i + 2 }));
+    if (usingSupabase) {
+      await sb("projects", { method: "POST", body: JSON.stringify([project, ...rest].map((p) => ({ id: p.id, data: p, sort: p.order }))) });
+      return;
+    }
+    await mutate((d) => {
+      d.projects = [project, ...rest];
+    });
+  },
+
   async deleteProject(id: string) {
     if (usingSupabase) {
       await sb(`projects?id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });

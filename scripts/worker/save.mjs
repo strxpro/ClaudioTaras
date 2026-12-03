@@ -65,8 +65,10 @@ export function created(job, r, all) {
     media: { ...mediaFor(r.slug), gallery: [] },
     featured: false,
     published: job.publish,
-    order: all.length + 1,
+    // newest first: it goes on top (projects.addOnTop moves the others down)
+    order: 1,
     updatedAt: new Date().toISOString(),
+    createdAt: new Date().toISOString(),
     source: job.source,
   };
 }

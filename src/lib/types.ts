@@ -52,8 +52,11 @@ export type Project = {
   salePrice?: string;
   /** What the buyer gets / a short pitch, in 6 languages (optional). */
   saleNote?: L10n;
+  /** 1 = first on the site; new projects arrive on top (db.addOnTop) */
   order: number;
   updatedAt: string;
+  /** when it was added to the portfolio (projects added before 2026-12 have none) */
+  createdAt?: string;
 };
 
 export type MessageStatus = "new" | "read" | "replied" | "archived";

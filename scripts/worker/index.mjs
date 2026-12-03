@@ -363,7 +363,9 @@ async function work(q) {
     }
     if (DRY) log(`[zapis] ${project.slug}: ${JSON.stringify({ tagline: project.tagline?.pl, accent: project.accent, media: project.media, published: project.published })}`);
     else {
-      await projects.save(project);
+      // a new project goes on top (newest first); a refreshed one keeps its place
+      if (before) await projects.save(project);
+      else await projects.addOnTop(project);
       if (before && texts) await kv.set("bot:undo", { projects: [before], messages: [], at: new Date().toISOString() });
       const rv = await fetch(`${SITE}/api/revalidate`, { method: "POST", headers: { "x-revalidate-secret": process.env.TELEGRAM_WEBHOOK_SECRET ?? "" }, signal: AbortSignal.timeout(30_000) }).catch(() => null);
       if (!rv?.ok) notes.push("Strona odświeży się sama w ciągu godziny (nie udało się wymusić odświeżenia).");

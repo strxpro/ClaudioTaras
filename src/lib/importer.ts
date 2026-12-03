@@ -151,11 +151,12 @@ async function saveFromJob(job: ImportJob) {
       media: { ...media, gallery: [] },
       featured: false,
       published: job.publish,
-      order: all.length + 1,
+      order: 1,
       updatedAt: new Date().toISOString(),
       source: job.source,
     };
-    await db.saveProject(p);
+    // newest first: on top, the rest moves down
+    await db.addOnTop(p);
   }
   try {
     revalidatePath("/", "layout");

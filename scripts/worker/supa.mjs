@@ -48,6 +48,15 @@ export const projects = {
     p.updatedAt = new Date().toISOString();
     await rest("projects", { method: "POST", body: { id: p.id, data: p, sort: p.order }, prefer: UPSERT });
   },
+  /** A new project on top (order 1), every other one a place down — same as db.addOnTop on the site. */
+  async addOnTop(p) {
+    const now = new Date().toISOString();
+    p.updatedAt = now;
+    p.createdAt ??= now;
+    p.order = 1;
+    const others = (await this.all()).filter((x) => x.id !== p.id).map((x, i) => ({ ...x, order: i + 2 }));
+    await rest("projects", { method: "POST", body: [p, ...others].map((x) => ({ id: x.id, data: x, sort: x.order })), prefer: UPSERT });
+  },
 };
 
 /** Same signal as db.ts announce(): open pages (site/live-updates.tsx) refresh themselves. */
