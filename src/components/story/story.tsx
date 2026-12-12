@@ -46,6 +46,10 @@ export type StoryProject = {
   sale?: string;
   /** a small copy of the cover (contact form's project picker) */
   small?: string;
+  /** the category key (website, ecommerce…) — the topic filter above the list */
+  topic?: string;
+  /** "new" label for projects added in the last weeks */
+  fresh?: string;
   logo?: string;
   /** the phone recording (mp4), played on the 3D phone */
   mobVideo?: string;
@@ -116,6 +120,28 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
   const [wa, setWa] = useState<{ from: DOMRect | null } | null>(null);
   const [burstOn, setBurstOn] = useState(false);
   const [idle, setIdle] = useState(0);
+  // the list's topic filter: "all" (newest first, as ordered), a category key, or "sale"
+  const [topic, setTopic] = useState("all");
+  // 0 until the first pick (no entrance on load), then 1 ↔ 2 so the shown rows rise in again
+  const [flip, setFlip] = useState(0);
+  const topics = useMemo(() => {
+    const m = new Map<string, { label: string; n: number }>();
+    for (const p of projects) {
+      const k = p.topic ?? p.category;
+      const t = m.get(k) ?? { label: p.category, n: 0 };
+      t.n++;
+      m.set(k, t);
+    }
+    return [...m].map(([key, v]) => ({ key, ...v })).sort((a, b) => b.n - a.n);
+  }, [projects]);
+  const saleCount = useMemo(() => projects.filter((p) => p.sale).length, [projects]);
+  const shownIn = (p: StoryProject, t: string) => t === "all" || (t === "sale" ? Boolean(p.sale) : (p.topic ?? p.category) === t);
+  const pickTopic = (t: string) => {
+    if (t === topic) return;
+    sfx("tick");
+    setTopic(t);
+    setFlip((f) => (f === 1 ? 2 : 1));
+  };
 
   // ------------------------------------------------------------ data for the WebGL layers
   const deckCards = useMemo<DeckCard[]>(
@@ -1082,11 +1108,30 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
             <span className={s.jHeadLine}>{st.journey.title2}</span>
           </h2>
           <p className={s.jSub}>{st.journey.sub}</p>
-          <div ref={rows} className={s.jList}>
+          {topics.length > 1 || saleCount ? (
+            <div className={s.topics} role="group" aria-label={dict.topics.label}>
+              {[{ key: "all", label: dict.topics.all, n: projects.length }, ...topics].map((t) => (
+                <button key={t.key} type="button" aria-pressed={topic === t.key} className={`${s.topic} ${topic === t.key ? s.topicOn : ""}`} onClick={() => pickTopic(t.key)}>
+                  {t.label}
+                  <sup>{t.n}</sup>
+                </button>
+              ))}
+              {saleCount ? (
+                <button type="button" aria-pressed={topic === "sale"} className={`${s.topic} ${s.topicSale} ${topic === "sale" ? s.topicOn : ""}`} onClick={() => pickTopic("sale")}>
+                  <i aria-hidden />
+                  {dict.sale.badge}
+                  <sup>{saleCount}</sup>
+                </button>
+              ) : null}
+              <span className={s.topicsNote}>↓ {dict.topics.newest}</span>
+            </div>
+          ) : null}
+          {/* every row stays in the page (the story engine and the photo drift keep their elements); a filter only hides rows */}
+          <div ref={rows} className={s.jList} data-flip={flip || undefined}>
             {projects.map((p, k) => (
               <div
                 key={p.slug}
-                className={s.row}
+                className={`${s.row} ${shownIn(p, topic) ? "" : s.rowOff}`}
                 role="link"
                 tabIndex={0}
                 data-cursor={st.totem.view}
@@ -1103,10 +1148,11 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
                         </span>
                       ) : null}
                       {p.sale ? <SaleBadge label={p.sale} className={s.saleTag} /> : null}
+                      {p.fresh ? <span className={s.freshTag}>{p.fresh}</span> : null}
                     </p>
                     <p className={s.rowTitle}>{p.name}</p>
                   </div>
-                  <p className={s.rowNum}>{pad2(k + 1)}</p>
+                  <p className={s.rowNum}>{pad2(topic === "all" ? k + 1 : projects.slice(0, k + 1).filter((x) => shownIn(x, topic)).length)}</p>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img data-photo data-bend data-morph={p.slug} className={s.rowPhoto} src={p.cover} alt="" loading="lazy" decoding="async" />

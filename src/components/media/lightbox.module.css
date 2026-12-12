@@ -1,0 +1,150 @@
+/* Pop-out viewer controls — the site's palette: aubergine ink, paper, one tangerine accent. */
+
+/* ✕ inside the picture's top-right corner: a round frosted-glass button, two crisp strokes */
+.close {
+  position: absolute;
+  top: clamp(10px, 1.4vw, 18px);
+  right: clamp(10px, 1.4vw, 18px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(23, 19, 31, 0.55);
+  color: #f2f0ec;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.55s backwards;
+  transition: background-color 0.3s, border-color 0.3s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.x {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.x::before,
+.x::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.x::after {
+  transform: rotate(-45deg);
+}
+@media (hover: hover) {
+  .close:hover {
+    border-color: transparent;
+    background: #ff5a36;
+    color: #fff7f2;
+    transform: scale(1.06);
+  }
+  .close:hover .x {
+    transform: rotate(90deg);
+  }
+}
+.close:active {
+  transform: scale(0.92);
+}
+.close:focus-visible {
+  outline: 2px solid #ff5a36;
+  outline-offset: 3px;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-90deg);
+  }
+}
+
+/* ‹ 03 — 12 › : one glass pill under the picture */
+.nav {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(23, 19, 31, 0.6);
+  color: #f2f0ec;
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  transform: translateX(-50%);
+  box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.8);
+}
+.navBtn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.25s, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.navBtn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: hover) {
+  .navBtn:hover {
+    background: #ff5a36;
+    color: #fff7f2;
+  }
+}
+.navBtn:active {
+  transform: scale(0.9);
+}
+.count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 92px;
+  justify-content: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: rgba(242, 240, 236, 0.6);
+}
+.count b {
+  color: #f2f0ec;
+  font-weight: 700;
+}
+.count i {
+  width: 18px;
+  height: 1px;
+  background: rgba(242, 240, 236, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .close,
+  .x,
+  .navBtn {
+    animation: none;
+    transition: none;
+  }
+}

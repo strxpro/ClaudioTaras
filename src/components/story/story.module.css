@@ -4846,3 +4846,128 @@
   font-size: 12px;
   cursor: pointer;
 }
+
+/* ---- the list's topic filter: all (newest first) · each category · for sale */
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 34px;
+}
+.topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgba(242, 240, 236, 0.18);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(242, 240, 236, 0.78);
+  font: 500 14px/1 var(--text, var(--sans));
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.topic sup {
+  top: -0.45em;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .topic:hover {
+    border-color: rgba(242, 240, 236, 0.5);
+    color: #f2f0ec;
+  }
+}
+.topic:active {
+  transform: scale(0.95);
+}
+.topic.topicOn {
+  border-color: #f2f0ec;
+  background: #f2f0ec;
+  color: #17131f;
+}
+.topicSale i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5a36;
+  box-shadow: 0 0 0 3px rgba(255, 90, 54, 0.2);
+}
+.topic.topicSale.topicOn {
+  border-color: #ff5a36;
+  background: #ff5a36;
+  color: #fff7f2;
+}
+.topicSale.topicOn i {
+  background: #fff7f2;
+  box-shadow: none;
+}
+.topicsNote {
+  margin-left: auto;
+  font-size: 13px;
+  color: rgba(242, 240, 236, 0.5);
+}
+.rowOff {
+  display: none !important;
+}
+.jList[data-flip="1"] .row {
+  animation: rowInA 0.7s var(--ease) both;
+}
+.jList[data-flip="2"] .row {
+  animation: rowInB 0.7s var(--ease) both;
+}
+@keyframes rowInA {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+@keyframes rowInB {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+.freshTag {
+  display: inline-flex;
+  margin-left: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f2f0ec;
+  color: #17131f;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+@media (max-width: 768px) {
+  .topics {
+    flex-wrap: nowrap;
+    margin: 26px calc(-1 * var(--gut)) 0;
+    padding: 2px var(--gut);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .topics::-webkit-scrollbar {
+    display: none;
+  }
+  .topic {
+    flex: none;
+    height: 36px;
+    padding: 0 14px;
+  }
+  .topicsNote {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jList[data-flip] .row {
+    animation: none;
+  }
+}

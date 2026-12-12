@@ -34,6 +34,9 @@ export async function storyProps(locale: Locale) {
       status: v.status,
       wip: v.statusKey === "wip" ? v.status : undefined,
       sale: v.forSale ? dict.sale.badge : undefined,
+      topic: p.category,
+      // added in the last 45 days → a "new" tag on its row (newest projects are on top anyway)
+      fresh: p.createdAt && Date.now() - Date.parse(p.createdAt) < 45 * 86400_000 ? dict.topics.fresh : undefined,
       logo: sh.logo?.src,
       mobVideo: p.media.mobileMp4,
       featured: p.featured,

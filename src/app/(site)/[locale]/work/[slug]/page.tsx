@@ -12,6 +12,8 @@ import { CaseReady } from "@/components/site/case-ready";
 import { BackButton } from "@/components/site/back-button";
 import { CaseMedia } from "@/components/site/case-media";
 import { CaseNext } from "@/components/site/case-next";
+import { LikeSlide, type LikeProject } from "@/components/site/like-slide";
+import { thumb } from "@/lib/thumb";
 import { Zoomable } from "@/components/media/zoomable";
 import { SaleBadge, SaleSeal } from "@/components/site/sale";
 import { WaIcon } from "@/components/story/contact-flow";
@@ -71,6 +73,15 @@ export default async function CaseStudy({ params }: Params) {
   const buyHref = `/${locale}/contact?buy=${project.slug}`;
   const waHref = wa ? `https://wa.me/${wa}?text=${encodeURIComponent(dict.sale.waText.replace("{name}", project.name))}` : "";
   const features = project.features.map((f) => L(f)).filter(Boolean);
+
+  // "I like this design" (slide) → the quick contact: every published project as a frame / gallery card
+  const likeProjects: LikeProject[] = all
+    .filter((p) => p.published)
+    .map((p) => {
+      const ps = getShots(p, locale);
+      const big = ps.desktop[0] ?? p.media.desktopPoster ?? "";
+      return { slug: p.slug, name: p.name, category: dict.categories[p.category] ?? p.category, cover: thumb(big, 640), full: big, sale: p.forSale ? dict.sale.badge : undefined };
+    });
   const saleNote = project.saleNote ? L(project.saleNote) : "";
 
   return (
@@ -295,6 +306,15 @@ export default async function CaseStudy({ params }: Params) {
           </Link>
         )}
       </section>
+
+      {/* "I like this design": slide to unlock → the contact with this project already picked */}
+      <LikeSlide
+        locale={locale}
+        slug={project.slug}
+        buy={Boolean(sale)}
+        projects={likeProjects}
+        labels={{ ...dict.like, buyService: dict.story.contact.buyService, zoom: zoomLabels }}
+      />
 
       {/* endless: keep scrolling and the next project opens by itself */}
       {next && nextShots ? (

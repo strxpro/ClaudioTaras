@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
 import { useLenis } from "@/components/motion/smooth-scroll";
+import s from "./lightbox.module.css";
 
 /** `src` is the image (or the poster of `video`, which then plays in the mask). */
 export type Shot = { src: string; alt: string; video?: string };
@@ -12,10 +13,13 @@ type Open = { index: number; from: DOMRect } | null;
 
 /**
  * Pop-out viewer. The clicked image grows from its exact spot in the grid into a centred mask
- * (fitted to the image's own proportions), with a close ✕ on the image's top-right corner,
- * arrows / keyboard to step through, and it shrinks back into its tile on close.
+ * (fitted to the image's own proportions), with a round glass ✕ sitting inside the image's top-right
+ * corner (tangerine on hover, like the rest of the site), arrows / keyboard / a swipe to step through,
+ * and it shrinks back into its tile on close.
  */
-export function useLightbox(shots: Shot[], labels: { close: string; prev: string; next: string }) {
+export function useLightbox(shots: Shot[], labels: { close: string; prev: string; next: string }, opts: { lockScroll?: boolean } = {}) {
+  // a viewer opened from a layer that holds the scroll itself (e.g. the quick-contact panel) leaves it alone
+  const lock = opts.lockScroll !== false;
   const [open, setOpen] = useState<Open>(null);
   const tiles = useRef<(HTMLElement | null)[]>([]);
   const lenis = useLenis();
@@ -27,9 +31,10 @@ export function useLightbox(shots: Shot[], labels: { close: string; prev: string
   }, []);
 
   useEffect(() => {
+    if (!lock) return;
     if (open) lenis?.stop();
     else lenis?.start();
-  }, [open, lenis]);
+  }, [open, lenis, lock]);
 
   const node = open ? (
     <Viewer
@@ -76,6 +81,7 @@ function Viewer({
   const frame = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const ui = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const closing = useRef(false);
 
@@ -104,7 +110,7 @@ function Viewer({
     if (closing.current) return;
     closing.current = true;
     const r = tileRect(index);
-    gsap.to(ui.current, { opacity: 0, duration: 0.2 });
+    gsap.to([ui.current, nav.current].filter(Boolean), { opacity: 0, duration: 0.2 });
     gsap.to(backdrop.current, { opacity: 0, duration: 0.6, delay: 0.2 });
     if (r && r.bottom > 0 && r.top < innerHeight) gsap.to(frame.current, { left: r.left, top: r.top, width: r.width, height: r.height, duration: 0.8, ease: "expo.inOut", onComplete: onClosed });
     else gsap.to(frame.current, { opacity: 0, scale: 0.9, duration: 0.5, onComplete: onClosed });
@@ -138,37 +144,52 @@ function Viewer({
     return () => window.removeEventListener("keydown", onKey);
   }, [close, step]);
 
+  // phones: a sideways swipe on the picture steps through
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const shot = shots[index];
   return (
     <div className="fixed inset-0 z-[480]" role="dialog" aria-modal="true" aria-label={shot.alt}>
-      <div ref={backdrop} className="absolute inset-0 bg-ink/85 backdrop-blur-md" onClick={close} />
-      <div ref={frame} className="fixed overflow-visible">
-        <div className="relative size-full overflow-hidden bg-ink shadow-[0_40px_120px_-30px_rgba(0,0,0,.8)]">
+      <div ref={backdrop} className="absolute inset-0 bg-[#17131f]/85 backdrop-blur-md" onClick={close} />
+      <div
+        ref={frame}
+        className="fixed overflow-visible"
+        onPointerDown={(e) => (swipe.current = { x: e.clientX, y: e.clientY })}
+        onPointerUp={(e) => {
+          const st = swipe.current;
+          swipe.current = null;
+          if (!st || shots.length < 2) return;
+          const dx = e.clientX - st.x;
+          if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(e.clientY - st.y) * 1.4) step(dx < 0 ? 1 : -1);
+        }}
+      >
+        <div className="relative size-full overflow-hidden rounded-[18px] bg-[#17131f] shadow-[0_40px_120px_-30px_rgba(0,0,0,.8)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img ref={img} src={shot.src} alt={shot.alt} className="size-full object-cover object-top" draggable={false} />
           {shot.video ? <video key={shot.video} src={shot.video} poster={shot.src} className="absolute inset-0 size-full object-cover object-top" autoPlay muted loop playsInline /> : null}
         </div>
         <div ref={ui}>
-          <button
-            type="button"
-            onClick={close}
-            aria-label={labels.close}
-            className="absolute -right-3 -top-3 grid size-11 place-items-center bg-acid text-xl text-ink shadow-lg transition-transform duration-300 hover:rotate-90 md:-right-5 md:-top-5"
-          >
-            ✕
+          {/* on the picture itself, in its top-right corner */}
+          <button type="button" onClick={close} aria-label={labels.close} title={labels.close} className={s.close}>
+            <span aria-hidden className={s.x} />
           </button>
         </div>
       </div>
       {shots.length > 1 ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 flex items-center justify-center gap-3">
-          <button type="button" onClick={() => step(-1)} aria-label={labels.prev} className="display pointer-events-auto grid h-11 w-14 place-items-center bg-white/10 text-xl text-white backdrop-blur hover:bg-acid hover:text-ink">
-            «
+        <div ref={nav} className={s.nav}>
+          <button type="button" onClick={() => step(-1)} aria-label={labels.prev} className={s.navBtn}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M15 5l-7 7 7 7" />
+            </svg>
           </button>
-          <span className="display min-w-16 text-center text-lg text-white tabular-nums">
-            {index + 1}/{shots.length}
+          <span className={s.count}>
+            <b>{String(index + 1).padStart(2, "0")}</b>
+            <i aria-hidden />
+            {String(shots.length).padStart(2, "0")}
           </span>
-          <button type="button" onClick={() => step(1)} aria-label={labels.next} className="display pointer-events-auto grid h-11 w-14 place-items-center bg-white/10 text-xl text-white backdrop-blur hover:bg-acid hover:text-ink">
-            »
+          <button type="button" onClick={() => step(1)} aria-label={labels.next} className={s.navBtn}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M9 5l7 7-7 7" />
+            </svg>
           </button>
         </div>
       ) : null}

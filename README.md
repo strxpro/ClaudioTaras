@@ -22,7 +22,7 @@ Jedna długa, przewijana opowieść. Silnik w `story.tsx` liczy postęp przewija
 | Preloader (`site/preloader.tsx`) | edytor kodu pisze `hero.tsx`, linijki „teleportują się” w logo, język, przycisk i tytuł |
 | Hero | „Portfolio — strony · sklepy · aplikacje — lata”, nazwisko na całą szerokość, spirala kart projektów w WebGL (`deck.tsx`), można ją kręcić |
 | Problem → 24 h | jedna karta wychodzi ze spirali, odwraca się i ląduje w telefonie jako karta „o mnie” (ostra kopia w HTML), atramentowe odsłonięcie (`ink.tsx`) i zegar |
-| Projekty | lista wszystkich projektów; zdjęcia podążają za kursorem, klik płynnie otwiera case study |
+| Projekty | lista wszystkich projektów, najnowsze na górze (znacznik „Nowość” przez 45 dni); filtr tematów (strona, sklep, aplikacja… + „Na sprzedaż”) z liczbami; zdjęcia podążają za kursorem, klik płynnie otwiera case study |
 | Usługi | arkusz w telefonie z korektorem i wyborem usługi |
 | Galeria 3D (`showcase.tsx`) | laptop i telefon z Blendera (`public/models/devices.glb`, źródło `.capture/blender/devices.blend`), odbicia ze studia z Blendera (`studio.hdr`), wypalone cienie i AO klawiatury; przy wejściu otwiera się klapa, telefon wstaje, ekrany się włączają; zmiana projektu to sprężysty obrót w kierunku nawigacji |
 | Liczby (`balls.tsx`) | kulki z fizyką wpadają do kolumn i liczą lata, projekty, języki, godziny |
@@ -30,7 +30,7 @@ Jedna długa, przewijana opowieść. Silnik w `story.tsx` liczy postęp przewija
 | Kontakt (`contact-flow.tsx`) | pieczęć z logo, 4 krótkie pytania, zapis w panelu + Telegram + e-mail |
 | Pasek na dole | logo, język, „Pogadajmy”, muzyka (`lib/sound.ts`, generowana na żywo), WhatsApp |
 
-Case study: `/[lang]/work/[slug]`. Przejścia między stronami (`site/page-transition.tsx`): trzy płynne warstwy (pomarańcz, grafit, papier) z falującą krawędzią, potem nazwa celu.
+Case study: `/[lang]/work/[slug]`. Zdjęcia otwierają się w podglądzie (`media/lightbox.tsx`: ✕ w rogu zdjęcia, strzałki, licznik, przesuwanie palcem). Na dole, przed przejściem do następnego projektu, jest suwak „Podoba mi się ten design” (`site/like-slide.tsx`), przesuwany jak odblokowanie iPhone’a. Otwiera on szybki kontakt z tym projektem: ✕ usuwa projekt, pusta ramka otwiera galerię wszystkich projektów, klik powiększa zdjęcie, wystarczy wpisać e-mail i wysłać. Przejścia między stronami (`site/page-transition.tsx`): trzy płynne warstwy (pomarańcz, grafit, papier) z falującą krawędzią, potem nazwa celu.
 
 ## Panel admina (`src/app/admin/`)
 
@@ -42,7 +42,7 @@ Case study: `/[lang]/work/[slug]`. Przejścia między stronami (`site/page-trans
 - **Ustawienia**: kontakt, zdjęcie, bio, dostępność.
 - **Połączenia**: status bazy, bota, AI, głosówek, e-maili i domeny na żywo, z instrukcją i przyciskami testowymi.
 
-Bot Telegram (`src/lib/bot/`): polecenia tekstem i głosem, plan + ✅ przed każdą zmianą, „Cofnij”, odpowiedzi klientom, statystyki, import projektów. Opis: [TELEGRAM.md](TELEGRAM.md).
+Bot Telegram (`src/lib/bot/`): polecenia tekstem i głosem, plan + ✅ przed każdą zmianą, „Cofnij”, odpowiedzi klientom, statystyki, import projektów (także z GitHuba: `lib/github.ts`, `scripts/import/github.mjs`), ostatnie zmiany i automatyczne sprawdzanie stron online co 6 godz. (`lib/watch.ts`). Opis: [TELEGRAM.md](TELEGRAM.md).
 
 ## Dane
 
