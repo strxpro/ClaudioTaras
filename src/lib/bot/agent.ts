@@ -13,6 +13,8 @@ import { dayLog } from "../assistant/journal";
 import { agendaForAi } from "../assistant/reminders";
 import { assistantCfg } from "../assistant/report";
 import { dateTable, today } from "../assistant/time";
+import { ago, cachedRepos, githubReady, listRepos, parseRepo, projectForRepo } from "../github";
+import { describeInstant, InstantActions, isInstant } from "./instant-schema";
 
 /* ─── actions the AI may propose (validated; applied only after ✅) ─────────── */
 
@@ -83,6 +85,8 @@ export const ActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("undo") }),
   // personal assistant: reminders, calendar, notes, report times (applied at once — assistant/actions.ts)
   ...AssistantActions,
+  // GitHub list, site checks, latest changes (applied at once — bot/instant.ts)
+  ...InstantActions,
 ]);
 export type Action = z.infer<typeof ActionSchema>;
 
@@ -100,7 +104,18 @@ export async function visitsLine(): Promise<string> {
 Top countries (30d): ${s.countries.map((c) => `${c.country} ${c.views}`).join(", ") || "-"} · Top pages: ${s.topPaths.slice(0, 5).map((p) => `${p.path} ${p.views}`).join(", ") || "-"} · Devices: ${s.devices.map((d) => `${d.device} ${d.views}`).join(", ") || "-"} · From: ${s.referrers.slice(0, 4).map((r) => `${r.host} ${r.views}`).join(", ") || "direct"}`;
 }
 
-async function context() {
+/** His GitHub repositories, only when the message is about them (one GitHub call, cached 10 min). */
+async function reposLine(text: string, projects: Project[]) {
+  if (!githubReady() || !/git|repo|hub/i.test(text)) return "";
+  const repos = await listRepos().catch(() => cachedRepos());
+  if (!repos.length) return "";
+  return `GITHUB REPOS (owner/name | last push | in portfolio as):\n${repos
+    .slice(0, 40)
+    .map((r) => `${r.full} | ${ago(r.pushedAt)}${r.homepage ? ` | site ${r.homepage}` : ""} | ${projectForRepo(r, projects)?.slug ?? "-"}`)
+    .join("\n")}`;
+}
+
+async function context(text = "") {
   const [projects, settings, messages, visits, agenda, cfg, log] = await Promise.all([
     db.projects({ all: true }),
     db.settings(),
@@ -110,6 +125,8 @@ async function context() {
     assistantCfg(),
     dayLog(today()),
   ]);
+  const { changesForAi } = await import("./instant");
+  const [changes, repos] = await Promise.all([changesForAi(projects).catch(() => ""), reposLine(text, projects).catch(() => "")]);
   const assistant = `ASSISTANT: evening report ${cfg.report || "off"} · morning plan ${cfg.morning || "off"} (Italian time)
 DATES (Italian time — read weekdays from here):
 ${dateTable()}
@@ -129,7 +146,13 @@ SETTINGS: available ${settings.available}, email ${settings.email}
 ${visits}
 DATES: ${dateTable(8).split("\n").map((l) => l.split(" (")[0]).join("; ")}
 ${agenda.split("\n").slice(0, 9).join("\n")}`;
-  return { projects, messages, settings, compact, text: `PROJECTS (order. slug | name | category | year | status | visibility | …):\n${P.join("\n")}\n\nSETTINGS: ${S}\n\nCONTACT REQUESTS (newest first, ${messages.filter((m) => m.status === "new").length} unread; id = first 8 chars):\n${M.join("\n") || "(none)"}\n\n${visits}\n\n${assistant}` };
+  return {
+    projects,
+    messages,
+    settings,
+    compact: `${compact}${repos ? `\n${repos.split("\n").slice(0, 16).join("\n")}` : ""}`,
+    text: `PROJECTS (order. slug | name | category | year | status | visibility | …):\n${P.join("\n")}\n\nSETTINGS: ${S}\n\nCONTACT REQUESTS (newest first, ${messages.filter((m) => m.status === "new").length} unread; id = first 8 chars):\n${M.join("\n") || "(none)"}\n\n${visits}\n\n${changes}${repos ? `\n\n${repos}` : ""}\n\n${assistant}`,
+  };
 }
 
 function system(data: string, photo: boolean) {
@@ -152,6 +175,11 @@ Action formats:
 {"type":"project_rewrite","slug":"…","note":"…"}  (AI rewrites all texts of that project)
 {"type":"project_refresh","slug":"…","texts"?:true,"source"?:"https://… or F:\\\\folder"}  (his computer records the project again: screenshots, videos, logo, and puts them on the site. "texts":true when he says the site changed / is different / has a new version or new content → new descriptions in 6 languages too; only "odśwież zrzuty / zdjęcia" → no texts. "source" only when he names a folder or a link; match folders to the projects above ("folder …"). Voice transcripts lose ":" and "\\\\": "F hotel" = "F:\\\\hotel", "w pliku F, hotel" = "F:\\\\hotel".)
 {"type":"project_import","source":"https://… or F:\\\\folder","publish":true}  (a NEW project from a link or a folder on his computer. If that folder/link already is a project above → project_refresh with texts true instead.)
+GITHUB AND CHANGES — applied AT ONCE (no ✅; the system answers itself, so "reply" may be ""):
+{"type":"git_list","query"?:"…"}  ("dodaj projekt z gita / z GitHuba", "pokaż moje repozytoria", "co mam na GitHubie" → his repositories with a button each; he picks one and THEN sees the plan. "query" only when he names a word, e.g. "dodaj z gita hotel" → "hotel". When he names a repository that is in GITHUB REPOS, you may instead propose project_import with "source":"https://github.com/owner/name" (or project_refresh with that source when it already is a project).)
+{"type":"changes_list","slug"?:"…"}  ("kiedy ostatnio były zmiany / modyfikacje projektów?", "co się ostatnio zmieniało?" → the exact list. A question about ONE project's date → you may answer it in "reply" from CHANGES instead.)
+{"type":"watch_now","slug"?:"…"}  ("sprawdź, czy strony się zmieniły", "sprawdź teraz Villa Dea")
+{"type":"watch_settings","on"?:bool,"hours"?:N,"texts"?:bool,"slug"?:"…","watch"?:bool}  (the automatic check of the live sites, every 6 h by default; a changed site is recorded again by his computer: "sprawdzaj co 12 godzin" → hours 12; "wyłącz / włącz automatyczne sprawdzanie" → on; "przy zmianie pisz też nowe opisy" → texts true; "nie sprawdzaj Villa Dea" → slug + watch false)
 {"type":"project_photo","slug":"…"} {"type":"portrait"}
 {"type":"settings","set":{"available"?:bool,"email"?,"phone"?,"location"?,"yearsExperience"?:number,"busyUntil"?:"YYYY-MM-DD" or "" (free again),"busyNote"?:"what he works on now (his words, short)","callDays"?:[1-7],"callHours"?:["10:00",…]}}  (e.g. "I'm busy until the 20th, I'm building a shop" → available false, busyUntil, busyNote; "I'm free again" → available true, busyUntil "", busyNote "")
 {"type":"bio","text":"…","lang":"…"}
@@ -186,7 +214,7 @@ ${data}`;
 function systemCompact(data: string, photo: boolean) {
   return `Assistant of Claudio Taras' portfolio site. He writes/speaks any language. Reply ONLY JSON {"reply":"…","actions":[…]}.
 Questions: answer in reply from DATA, actions []. Changes: actions (he confirms later); reply = 1 short sentence asking to confirm. Unclear: ask, no actions. Reply in his language, short, plain text.
-Actions: project_update{slug,set:{name,client,year,location,category,status:live|local|private|wip (wip=in progress; "skończyłem X"→live if url else local),url,accent,stack[],published,featured,locked,forSale ("X jest na sprzedaż"→true),salePrice ("1 500 €")}} · project_text{slug,field:tagline|summary|challenge|solution|role|saleNote,text,lang} · project_features{slug,features[],lang} · project_result{slug,value,label,lang} · project_move{slug,position} · project_rewrite{slug,note} · project_refresh{slug,texts:true if the site changed/is different,source if he names a folder like F:\\\\hotel ("F hotel") or link} · project_import{source,publish} (new project from a link/folder) · ${photo ? "project_photo{slug} · portrait{} · " : ""}settings{set:{available,email,phone,location,yearsExperience}} · bio{text,lang} · message_status{id,status:new|read|replied|archived} · message_reply{id,text in the client's language} · undo{}. Personal assistant (applied at once, reply ""): reminder_add{text,kind:reminder|event (meetings),date from DATES,time HH:MM,in_minutes ("za 20 minut"),place,before[min],repeat:daily|weekdays|weekly|monthly|yearly} · reminder_change{id,date,time,text} · reminder_remove{id} · reminder_done{id} · note{text} · assistant_settings{report:"HH:MM"|"",morning} · report_now{} · calendar_link{}. "co mam jutro" → answer from AGENDA. Traffic questions → VISITS line. Every action has "type". "tagline" = hasło/slogan, "summary" = opis.
+Actions: project_update{slug,set:{name,client,year,location,category,status:live|local|private|wip (wip=in progress; "skończyłem X"→live if url else local),url,accent,stack[],published,featured,locked,forSale ("X jest na sprzedaż"→true),salePrice ("1 500 €")}} · project_text{slug,field:tagline|summary|challenge|solution|role|saleNote,text,lang} · project_features{slug,features[],lang} · project_result{slug,value,label,lang} · project_move{slug,position} · project_rewrite{slug,note} · project_refresh{slug,texts:true if the site changed/is different,source if he names a folder like F:\\\\hotel ("F hotel") or link} · project_import{source,publish} (new project from a link/folder/https://github.com/owner/name) · ${photo ? "project_photo{slug} · portrait{} · " : ""}settings{set:{available,email,phone,location,yearsExperience}} · bio{text,lang} · message_status{id,status:new|read|replied|archived} · message_reply{id,text in the client's language} · undo{}. Personal assistant (applied at once, reply ""): reminder_add{text,kind:reminder|event (meetings),date from DATES,time HH:MM,in_minutes ("za 20 minut"),place,before[min],repeat:daily|weekdays|weekly|monthly|yearly} · reminder_change{id,date,time,text} · reminder_remove{id} · reminder_done{id} · note{text} · assistant_settings{report:"HH:MM"|"",morning} · report_now{} · calendar_link{} · git_list{query} ("dodaj projekt z gita"/"moje repozytoria" → list with buttons) · changes_list{slug} ("kiedy ostatnio zmiany w projektach") · watch_now{slug} ("sprawdź strony") · watch_settings{on,hours,texts,slug,watch}. "co mam jutro" → answer from AGENDA. Traffic questions → VISITS line. Every action has "type". "tagline" = hasło/slogan, "summary" = opis.
 Example — he says "Zmień hasło Villa Dea na: Dom nad morzem" → {"reply":"Zmienić hasło Villa Dea na „Dom nad morzem”?","actions":[{"type":"project_text","slug":"villa-dea","field":"tagline","text":"Dom nad morzem","lang":"pl"}]}
 When the request is clear, ALWAYS include the action — the confirmation buttons are added automatically, never ask "do you want…" without actions.
 DATA:
@@ -196,7 +224,7 @@ ${data}`;
 export type Thought = { reply: string; actions: Action[]; by: string };
 
 export async function think(text: string, chatId: number, photo = false): Promise<Thought> {
-  const ctx = await context();
+  const ctx = await context(text);
   const history = (await kv.get<ChatMsg[]>(`bot:history:${chatId}`)) ?? [];
   const user = { role: "user" as const, content: photo ? `[PHOTO ATTACHED] ${text}` : text };
   const out = await askJson<{ reply?: string; actions?: unknown[] }>([{ role: "system", content: system(ctx.text, photo) }, ...history.slice(-6), user], {
@@ -260,10 +288,18 @@ export function describe(a: Action, projects: Project[]): string {
       return `↕️ ${name} → pozycja ${a.position}`;
     case "project_rewrite":
       return `✨ ${name} · nowe teksty AI w 6 językach${a.note ? ` (${short(a.note, 80)})` : ""}`;
-    case "project_refresh":
-      return `📸 ${name} · nagraj od nowa zrzuty, wideo i logo${a.texts ? " + nowe opisy w 6 językach" : ""}${a.source ? ` — z: ${a.source}` : ""} (zrobi to Twój komputer)`;
-    case "project_import":
-      return `➕ Nowy projekt z: ${a.source}${a.publish ? " (od razu na stronie)" : " (jako szkic)"} (zrobi to Twój komputer)`;
+    case "project_refresh": {
+      const gh = parseRepo(a.source);
+      return gh
+        ? `📸 ${name} · Twój komputer pobierze najnowszy kod z GitHuba (${gh}), nagra od nowa zrzuty, wideo i logo${a.texts ? " + nowe opisy w 6 językach" : ""}`
+        : `📸 ${name} · nagraj od nowa zrzuty, wideo i logo${a.texts ? " + nowe opisy w 6 językach" : ""}${a.source ? ` — z: ${a.source}` : ""} (zrobi to Twój komputer)`;
+    }
+    case "project_import": {
+      const gh = parseRepo(a.source);
+      return gh
+        ? `➕ Nowy projekt z GitHuba: ${gh}\nTwój komputer pobierze kod, otworzy stronę (online, a jeśli jej nie ma — uruchomi ją u siebie), nagra zrzuty i wideo, napisze opisy w 6 językach i doda projekt na samą górę${a.publish ? "" : " (jako szkic)"}`
+        : `➕ Nowy projekt z: ${a.source}${a.publish ? " (od razu na stronie)" : " (jako szkic)"} (zrobi to Twój komputer)`;
+    }
     case "project_photo":
       return `🖼️ ${name} · dodaj zdjęcie do galerii`;
     case "settings":
@@ -280,7 +316,7 @@ export function describe(a: Action, projects: Project[]): string {
     case "undo":
       return "↩️ Cofnij ostatnią zmianę";
     default:
-      return describeAssistant(a);
+      return isInstant(a) ? describeInstant(a) : describeAssistant(a);
   }
 }
 

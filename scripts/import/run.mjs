@@ -10,6 +10,7 @@ import path from "node:path";
 import { accentFromShot } from "./accent.mjs";
 import { analyze } from "./analyze.mjs";
 import { deployFolder } from "./deploy.mjs";
+import { parseRepo, prepareRepo } from "./github.mjs";
 import { inspectFolder, startFolder } from "./source.mjs";
 import { categorize, writeCopy } from "./write.mjs";
 
@@ -89,7 +90,15 @@ try {
   save();
 
   // ---- 1. source
-  const src = job.source.trim();
+  let src = job.source.trim();
+  // a GitHub repository: clone / pull it, then its live site if it has one, else run the clone here
+  let repo = null;
+  if (parseRepo(src)) {
+    step("source", "running", "GitHub: pobieram repozytorium…");
+    repo = await prepareRepo(src, { root: ROOT, known: job.knownUrl, log });
+    job.repo = repo.full;
+    src = repo.live || repo.dir;
+  }
   const isUrl = /^https?:\/\//i.test(src);
   const isLocalUrl = isUrl && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|[a-z0-9-]+\.(localhost|test))(:\d+)?/i.test(src);
   let url = src;
@@ -101,8 +110,20 @@ try {
     log(`Folder: ${folder.kind}${folder.framework ? ` (${folder.framework})` : ""} · ${folder.stack.join(", ") || "brak rozpoznanych technologii"}`);
     server = await startFolder(src, folder, log);
     url = server.url;
+  } else if (repo) {
+    // recorded from the live site, but the code says more about the stack and what it does
+    try {
+      folder = inspectFolder(repo.dir);
+    } catch {}
   }
-  step("source", "done", isUrl ? url : `${folder.kind} → ${url}`);
+  if (repo && folder) {
+    if (repo.info.language && !folder.stack.includes(repo.info.language)) folder.stack.push(repo.info.language);
+    if (repo.info.description) folder.readme = `${repo.info.description}\n\n${folder.readme ?? ""}`.trim();
+    // package names like "my-app" / the clone folder "owner__name" → the repository's own name
+    if (!folder.pkg?.name || /^(my-?app|app|web|site|frontend|client|next-?app|vite-?project)$/i.test(folder.pkg.name))
+      folder.name = repo.info.name.replace(/[-_.]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  step("source", "done", repo ? `GitHub ${repo.full} → ${repo.live || `${folder?.kind ?? "folder"} → ${url}`}` : isUrl ? url : `${folder.kind} → ${url}`);
 
   // ---- 2. analysis
   step("analyze", "running");
@@ -175,7 +196,7 @@ try {
 
   // ---- 7. free domain
   let liveUrl = isUrl && !isLocalUrl ? src : "";
-  if (job.deploy && !isUrl) {
+  if (job.deploy && !isUrl && !repo) {
     step("deploy", "running");
     try {
       liveUrl = await deployFolder(src, slug, log);
@@ -203,6 +224,8 @@ try {
     role: copy.role,
     features: copy.features,
     copySource: copy.source,
+    // the GitHub repository it came from (owner/name) and its last push — the bot watches it
+    ...(repo ? { repo: repo.full, pushedAt: repo.info.pushedAt } : {}),
   };
   step("save", "running");
   await finish("done");

@@ -42,6 +42,8 @@ export type Project = {
   locked?: boolean;
   /** Where the automatic import read it from (URL or local folder) — reused by "refresh". */
   source?: string;
+  /** The GitHub repository it was imported from ("owner/name") — the bot watches its pushes. */
+  repo?: string;
   /** Password of a gated preview site — used only by the capture scripts, never rendered publicly. */
   gatePassword?: string;
   featured: boolean;

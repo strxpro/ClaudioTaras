@@ -44,6 +44,7 @@ export async function launchImport(input: LaunchInput): Promise<{ id?: string; e
     deploy: !isUrl && input.deploy,
     takenSlugs: all.map((p) => p.slug),
     notifyChat: input.notifyChat,
+    knownUrl: existing?.url || undefined,
     status: "queued",
     steps: stepsFor(!isUrl, !isUrl && input.deploy),
     log: [],
@@ -118,7 +119,9 @@ async function saveFromJob(job: ImportJob) {
       stack: [...new Set([...existing.stack, ...r.stack])],
       url: existing.url || r.url || "",
       status: r.url && !existing.url ? "live" : existing.status,
-      source: job.source,
+      // a repository link never replaces the folder it records from (it only links the repository)
+      source: r.repo && existing.source && !/github\.com/i.test(existing.source) ? existing.source : job.source,
+      repo: r.repo ?? existing.repo,
       tagline: filled(existing.tagline) ? existing.tagline : r.tagline,
       summary: filled(existing.summary) ? existing.summary : r.summary,
       challenge: filled(existing.challenge) ? existing.challenge : r.challenge,
@@ -153,7 +156,9 @@ async function saveFromJob(job: ImportJob) {
       published: job.publish,
       order: 1,
       updatedAt: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
       source: job.source,
+      ...(r.repo ? { repo: r.repo } : {}),
     };
     // newest first: on top, the rest moves down
     await db.addOnTop(p);

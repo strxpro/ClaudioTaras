@@ -20,6 +20,7 @@ import path from "node:path";
 import { announce, journal, kv, projects, ready } from "./supa.mjs";
 import { admins, edit, esc, send } from "./tg.mjs";
 import { resolveSource, samePlace } from "./source.mjs";
+import { parseRepo } from "../import/github.mjs";
 import { probeFile, publishMedia, waitLive } from "./publish.mjs";
 import { created, refreshed } from "./save.mjs";
 
@@ -130,9 +131,9 @@ function panelBusy() {
 
 const STEP_ICON = { pending: "▫️", running: "⏳", done: "✅", error: "⚠️", skipped: "➖" };
 
-function importSteps(isFolder, keepTexts) {
+function importSteps(isFolder, keepTexts, isRepo = false) {
   return [
-    { key: "source", label: isFolder ? "Uruchamiam projekt z folderu" : "Otwieram stronę" },
+    { key: "source", label: isRepo ? "Pobieram repozytorium z GitHuba" : isFolder ? "Uruchamiam projekt z folderu" : "Otwieram stronę" },
     { key: "analyze", label: "Analiza — funkcje, technologie, kolor" },
     { key: "video", label: "Wideo + zrzuty (komputer i telefon)" },
     { key: "extras", label: "Logo, podstrony, menu mobilne" },
@@ -238,7 +239,8 @@ async function work(q) {
     if (src.note) notes.push(src.note);
     // a "new" project whose folder / link already is one → refresh that one instead of making a twin
     if (!existing) {
-      const twin = all.find((p) => samePlace(p.source, src.source) || samePlace(p.url, src.source));
+      const gh = parseRepo(src.source)?.toLowerCase();
+      const twin = all.find((p) => samePlace(p.source, src.source) || samePlace(p.url, src.source) || (gh && p.repo?.toLowerCase() === gh));
       if (twin) {
         existing = twin;
         notes.push(`To już projekt „${twin.name}” — odświeżam go.`);
@@ -270,7 +272,9 @@ async function work(q) {
       deploy: false,
       takenSlugs: all.map((p) => p.slug),
       status: "queued",
-      steps: importSteps(src.isFolder, Boolean(existing) && !texts),
+      steps: importSteps(src.isFolder, Boolean(existing) && !texts, Boolean(parseRepo(src.source))),
+      // a GitHub repository: the address the portfolio already knows is tried first as its live site
+      knownUrl: existing?.url || undefined,
       log: [],
       // the panel must not turn this job into a project as well: the worker saves it
       saved: true,
@@ -352,7 +356,9 @@ async function work(q) {
     const fresh = await projects.all();
     const before = fresh.find((p) => p.id === job.projectId);
     let project;
-    if (before) project = refreshed(before, r, { texts, source: rec.source || !before.source ? src.source : undefined });
+    // a repository link never replaces the folder a project already records from (only links it)
+    const keepSource = Boolean(parseRepo(src.source) && before?.source && !parseRepo(before.source));
+    if (before) project = refreshed(before, r, { texts, source: !keepSource && (rec.source || !before.source) ? src.source : undefined });
     else {
       project = created(job, r, fresh);
       // its pictures aren't on the live site yet → a draft, so visitors never see an empty card
@@ -361,6 +367,7 @@ async function work(q) {
         notes.push("Zapisany jako szkic, bo zdjęć jeszcze nie ma na stronie — napisz „pokaż go na stronie”, gdy będą.");
       }
     }
+    if (r.repo) project.repo = r.repo;
     if (DRY) log(`[zapis] ${project.slug}: ${JSON.stringify({ tagline: project.tagline?.pl, accent: project.accent, media: project.media, published: project.published })}`);
     else {
       // a new project goes on top (newest first); a refreshed one keeps its place

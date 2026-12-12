@@ -28,6 +28,9 @@ export type ImportResult = {
   role: L10n;
   features: L10n[];
   copySource: string;
+  /** GitHub imports: the repository (owner/name) and its last push */
+  repo?: string;
+  pushedAt?: string;
 };
 
 export type ImportJob = {
@@ -53,6 +56,9 @@ export type ImportJob = {
   saved?: boolean;
   /** Telegram chat to tell when the import is done (started from the bot). */
   notifyChat?: number;
+  /** GitHub imports: the address the portfolio already has (tried first as the live site) */
+  knownUrl?: string;
+  repo?: string;
 };
 
 export const jobFile = (id: string) => path.join(JOBS_DIR, `${id.replace(/[^a-z0-9-]/gi, "")}.json`);

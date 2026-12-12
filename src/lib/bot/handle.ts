@@ -3,7 +3,9 @@ import crypto from "node:crypto";
 import { db, kv, storeUpload } from "../db";
 import type { Message } from "../types";
 import { findMessage, polishReply, replyToClient } from "../replies";
-import { describe, execute, think, undo, visitsLine, type Action } from "./agent";
+import { execute, think, undo, type Action } from "./agent";
+import { changesText, describeInstant, instantButton, isInstant, runInstant } from "./instant";
+import { propose, type Pending } from "./plan";
 import { admins, answer, download, edit, esc, send, typing, type Button } from "./telegram";
 import { transcribe } from "./transcribe";
 import { workerLine } from "../worker";
@@ -12,6 +14,7 @@ import { journal } from "../assistant/journal";
 import { buildReport } from "../assistant/report";
 import { tickLine } from "../assistant/tick";
 import { today } from "../assistant/time";
+import { watchLine } from "../watch";
 
 /** The parts of a Telegram update we use. */
 export type Update = {
@@ -30,7 +33,6 @@ export type Update = {
   callback_query?: { id: string; from: { id: number }; data?: string; message?: { message_id: number; chat: { id: number }; text?: string } };
 };
 
-type Pending = { actions: Action[]; photo?: string; lines: string[]; reply: string; at: number };
 /** Claudio pressed "💬 Odpowiedz": his next text / voice note is the reply to this request. */
 type ReplyTo = { id: string; at: number };
 /** A reply waiting for ✅: the polished version (client's language) and his own words. */
@@ -52,6 +54,8 @@ const HELP = `👋 <b>Cześć Claudio!</b> Pisz albo mów do mnie — w każdym 
 • „Strona Villa Dea się zmieniła” → Twój komputer nagra nowe zrzuty i wideo, wstawi je na stronę i napisze nowe opisy
 • „W F:\\hotel jest nowa wersja hotelu” / „Odśwież zrzuty Pizzerii” (same zdjęcia, opisy zostają)
 • „Dodaj projekt z folderu F:\\Projekty\\nowy” / „Dodaj projekt https://nowastrona.it”
+• „Dodaj projekt z gita” → lista Twoich repozytoriów z GitHuba (ostatnio zmieniane na górze); wybierasz, a komputer pobiera kod, otwiera stronę, nagrywa zrzuty i wideo, pisze opisy i dodaje projekt na samą górę
+• „Kiedy ostatnio były zmiany w projektach?” → /zmiany · „Sprawdź, czy strony się zmieniły” (sprawdzam też sam co 6 godz. i nagrywam od nowa to, co się zmieniło)
 • Zdjęcie z podpisem „do galerii Onda” albo „to moje zdjęcie”
 • „Ile osób było dziś na stronie?” / „Skąd są odwiedzający?”
 • „Odpowiedz Marco, że w piątek wyślę wycenę” — albo 💬 Odpowiedz pod zapytaniem (albo po prostu odpowiedz na powiadomienie, przesuwając je w lewo)
@@ -64,7 +68,7 @@ Zanim cokolwiek zmienię albo wyślę, pokażę plan i poczekam na ✅. Nowe zap
 • „Codziennie o 9 przypomnij mi sprawdzić maile” / „Co mam jutro?” / „Przesuń spotkanie na 16”
 • „Zanotuj: skończyłem layout hotelu” → trafi do wieczornego raportu
 • Codziennie o 20:00 raport dnia: kto był na stronie, co poprawić, pomysł na system, plan na jutro („raport o 21” zmienia godzinę)
-/raport — raport teraz · /kalendarz — jak mieć wszystko w kalendarzu w telefonie`;
+/raport — raport teraz · /kalendarz — jak mieć wszystko w kalendarzu w telefonie · /zmiany — ostatnie zmiany w projektach · /git — repozytoria`;
 
 async function revalidate(origin?: string) {
   if (!origin) return;
@@ -85,6 +89,8 @@ export async function handleUpdate(u: Update, origin?: string) {
     if (m.text === "/start" || m.text === "/help" || /^(pomoc|help|aiuto|hilfe|ayuda|aide|\?)$/i.test(m.text?.trim() ?? "")) return void (await send(chat, HELP));
     if (m.text === "/status" || m.text === "/stats") return void (await send(chat, await status()));
     if (m.text === "/kalendarz" || m.text === "/calendar") return void (await send(chat, calendarHelp()));
+    if (m.text === "/zmiany" || m.text === "/changes") return void (await send(chat, await changesText(), [[{ text: "🔎 Sprawdź strony teraz", data: "wn:" }]]));
+    if (m.text === "/git" || m.text === "/github") return void (await runInstant({ type: "git_list" }, chat));
     if (m.text === "/raport" || m.text === "/report") {
       const r = await typing(chat, () => buildReport(today()));
       return void (await send(chat, r.html, r.buttons));
@@ -131,21 +137,26 @@ export async function handleUpdate(u: Update, origin?: string) {
       t.actions = t.actions.filter((a) => !isAssistant(a));
       if (!t.actions.length) return;
     }
+    // GitHub list, site checks, latest changes: at once too (a plan with ✅ comes after a pick)
+    const quick = t.actions.filter(isInstant);
+    if (quick.length) {
+      if (t.reply && t.reply !== "Potwierdzić?" && !t.actions.some((a) => !isInstant(a))) await send(chat, esc(t.reply));
+      for (const a of quick) {
+        try {
+          await runInstant(a, chat);
+        } catch (e) {
+          await send(chat, `😕 ${esc(describeInstant(a))}: ${esc((e as Error).message).slice(0, 300)}`);
+        }
+      }
+      t.actions = t.actions.filter((a) => !isInstant(a));
+      if (!t.actions.length) return;
+    }
     if (!t.actions.length) return void (await send(chat, esc(t.reply)));
     if (t.actions.every((a) => a.type === "undo")) {
       await send(chat, await undo());
       return void (await revalidate(origin));
     }
-    const projects = await db.projects({ all: true });
-    const lines = t.actions.map((a) => describe(a, projects));
-    const id = crypto.randomUUID().slice(0, 10);
-    await kv.set(`bot:pending:${id}`, { actions: t.actions, photo, lines, reply: t.reply, at: Date.now() } satisfies Pending);
-    await send(chat, `${esc(t.reply)}\n\n${lines.map(esc).join("\n")}`, [
-      [
-        { text: "✅ Potwierdź", data: `ok:${id}` },
-        { text: "❌ Anuluj", data: `no:${id}` },
-      ],
-    ]);
+    await propose(chat, t.actions, t.reply, photo);
   } catch (e) {
     await send(chat, `😕 ${esc((e as Error).message).slice(0, 500)}`).catch(() => {});
   }
@@ -238,6 +249,8 @@ async function onButton(q: NonNullable<Update["callback_query"]>, origin?: strin
       if (msgId && q.message?.text) await edit(chat, msgId, `${esc(q.message.text)}\n\n${status === "read" ? "✓ przeczytane" : status === "archived" ? "🗄 w archiwum" : "✓ odpowiedziane"}`, messageButtons(m, status));
       return;
     }
+    // GitHub list (gi / gp / gr), site checks (wn / wt / wo)
+    if (await instantButton(kind, (q.data ?? "").split(":").slice(1), { id: q.id, chat, msgId })) return;
     // reminders (✅ / ⏰ / 🗑 / ↩️) and the report's 💡
     if (await assistantButton(kind, (q.data ?? "").split(":").slice(1), { id: q.id, chat, msgId, text: q.message?.text })) return;
     await answer(q.id);
@@ -257,6 +270,7 @@ Dostępność: ${settings.available ? "✅ przyjmuję projekty" : "⛔ kalendarz
 ${await workerLine().catch(() => "🖥 Komputer: brak danych")}
 ${await assistantLine().catch(() => "🗓 Asystent: brak danych")}
 ${await tickLine().catch(() => "")}
+${await watchLine().catch(() => "")}
 
 ${await visitsPl()}`;
 }

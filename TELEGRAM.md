@@ -71,6 +71,35 @@ Gdy komputer jest wyłączony, bot przyjmie zlecenie i powie, że zacznie po wł
 
 Bezpieczniki: pomocnik nie wypycha nic poza folderem zdjęć danego projektu. Gdy na komputerze leżą inne niewysłane zmiany kodu albo GitHub ma nowsze zmiany, zostawia zdjęcia w commicie na komputerze i pisze, co zrobić. Nowy projekt, którego zdjęć jeszcze nie ma na stronie, zapisuje jako szkic.
 
+## 5a. GitHub: „dodaj projekt z gita”
+Bot widzi Twoje repozytoria na GitHubie i dodaje z nich projekty:
+
+1. Mówisz „dodaj projekt z gita” (albo `/git`, „pokaż moje repozytoria”, „dodaj z gita hotel”) → bot pokazuje listę repozytoriów, **ostatnio zmieniane na górze**, z datą ostatniego pusha, językiem, 🔒 przy prywatnych i ✓ przy tych, które już są w portfolio.
+2. Klikasz repozytorium: **＋** = nowy projekt, **↻** = projekt już jest, więc zostanie nagrany od nowa. Bot pokazuje plan → ✅.
+3. Pomocnik na komputerze pobiera kod (`git clone`, a za następnym razem `git pull`) do `.capture/repos/`, szuka strony online i z niej nagrywa zrzuty i wideo. Kolejność szukania: adres, który projekt ma już w portfolio, pole „Website” repozytorium, ostatni deploy na GitHubie (Vercel, Netlify). Gdy strony online nie ma, sam uruchamia projekt u siebie, jak przy folderze.
+4. Potem pisze opisy w 6 językach (z kodu bierze też technologie i opis repozytorium) i dodaje projekt **na samą górę**. Projekt pamięta swoje repozytorium, więc automatyczne sprawdzanie widzi jego nowe pushe.
+
+Ustawienia (w Vercel → Environment Variables **i** w `.env.local` na komputerze z pomocnikiem):
+- `GITHUB_USER` = Twój login na GitHubie (wystarczy dla publicznych repozytoriów).
+- `GITHUB_TOKEN` = token **tylko do odczytu**, żeby widzieć też prywatne. Jak go zrobić: github.com → Settings → Developer settings → **Fine-grained tokens** → Generate. Repository access: All repositories. Permissions: **Contents: Read-only** (Metadata dodaje się sam). Token nigdzie się nie zapisuje (nawet w `.git/config` klonów) ani nie trafia do logów.
+- Na komputerze z pomocnikiem musi być zainstalowany **git** (git-scm.com).
+
+## 5b. Ostatnie zmiany i automatyczne sprawdzanie stron
+- **„Kiedy ostatnio były zmiany w projektach?”** albo `/zmiany`: lista od najnowszych. Przy każdym projekcie: zmiana w portfolio, zmiana na stronie online, ostatni push na GitHubie, data dodania, kiedy był sprawdzony. Bot odpowie też o jeden projekt: „kiedy zmieniałem Villa Dea?”.
+- **Automatyczne sprawdzanie co 6 godzin** (o 0:00, 6:00, 12:00 i 18:00 czasu włoskiego) dla każdego projektu online:
+  - Bot czyta stronę i porównuje ją z poprzednią wersją: teksty i nazwy zdjęć. Daty, ceny i liczniki pomija, bo zmieniają się codziennie. Strona, która przy każdym wejściu jest trochę inna (np. losowe opinie), jest czytana dwa razy i porównywane jest tylko to, co się nie zmienia.
+  - Gdy strona naprawdę się zmieniła, pomocnik na komputerze sam nagrywa nowe zrzuty i wideo, a na Telegram przychodzi wiadomość z przyciskami **🌐** (strona), **✨ + nowe opisy** (też nowe teksty w 6 językach) i **🔕** (nie sprawdzaj tego projektu).
+  - Projekty z GitHuba, które nie są online: zmianą jest nowy push.
+  - Gdy strona z portfolio nie odpowiada przy 3 sprawdzeniach z rzędu, dostaniesz jedno ostrzeżenie (link w portfolio może nie działać).
+  - Pierwsze sprawdzenie tylko zapamiętuje, jak strony wyglądają.
+- Ustawienia mówione:
+  - „sprawdzaj co 12 godzin”;
+  - „wyłącz / włącz automatyczne sprawdzanie”;
+  - „przy zmianie pisz też nowe opisy” (domyślnie opisy zostają, bo mogłeś je poprawiać ręcznie);
+  - „nie sprawdzaj Villa Dea”;
+  - „sprawdź teraz, czy strony się zmieniły”.
+- `/stats` pokazuje, kiedy było ostatnie sprawdzenie i ile zmian znalazło. Sprawdzanie budzi ten sam zegar co przypomnienia (niżej).
+
 ## 6. Osobisty asystent: przypomnienia, kalendarz, raport dnia
 Bot jest też Twoim asystentem. Przypomnienia, terminy i notatki zapisuje **od razu** (bez ✅). W odpowiedzi jest 🗑 Usuń, a po usunięciu ↩️ Przywróć.
 
@@ -113,5 +142,7 @@ Bot jest też Twoim asystentem. Przypomnienia, terminy i notatki zapisuje **od r
 - „Odśwież zrzuty Pizzerii” → same zdjęcia, opisy zostają
 - „Pizzeria jest w F:\Pizzeria, odśwież ją” → zapamięta folder na przyszłość
 - „Dodaj projekt https://nowastrona.it” / „Dodaj projekt z F:\Projekty\nowy”
+- „Dodaj projekt z gita” / `/git` → lista repozytoriów z GitHuba, wybierasz jednym kliknięciem
+- „Kiedy ostatnio były zmiany w projektach?” / `/zmiany` · „Sprawdź, czy strony się zmieniły” · „Sprawdzaj strony co 12 godzin”
 - Zdjęcie z podpisem „do galerii Onda” albo „to moje zdjęcie” (portret w sekcji O mnie)
 - „Cofnij”

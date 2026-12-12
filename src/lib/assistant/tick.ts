@@ -7,13 +7,14 @@ import { rome } from "./time";
 
 /**
  * One knock of the assistant's clock: sends reminders that are due (and waits for the ones due in the
- * next `ahead` seconds), the morning plan and the evening report. Safe to call any number of times
+ * next `ahead` seconds), the morning plan, the evening report and, every few hours, the check of the
+ * live sites (watch.ts). Safe to call any number of times
  * from anywhere — kv.once() lets exactly one caller send each message. Who knocks (api/cron/tick):
  *   Claudio's computer every minute (scripts/worker), GitHub Actions every ~5 min (.github/workflows),
  *   Vercel once a day (vercel.json), and the Telegram webhook whenever he writes to the bot.
  */
 export async function tick(ahead = 0, by = "?") {
-  const out = { fired: 0, morning: false, report: false, errors: [] as string[] };
+  const out = { fired: 0, morning: false, report: false, watched: 0, errors: [] as string[] };
   if (!botEnabled() || !admins().length) return out;
   const now = rome();
   const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -45,7 +46,21 @@ export async function tick(ahead = 0, by = "?") {
     if (await kv.once(`once:${now.date}:cleanup`)) await cleanupRems();
   };
 
-  const results = await Promise.allSettled([fireDue(Date.now() + ahead * 1000).then((n) => (out.fired = n)), daily()]);
+  // the automatic check of the live sites, once per slot ("every 6 h" = 0:00, 6:00, 12:00, 18:00 in Italy);
+  // only on the real clocks — a chat message shouldn't wait for twenty websites
+  const watch = async () => {
+    if (by === "telegram") return;
+    const { watchCfg } = await import("../watch");
+    const cfg = await watchCfg();
+    if (!cfg.on) return;
+    const slot = Math.floor(Number(now.time.slice(0, 2)) / cfg.hours);
+    const key = `once:${now.date}:watch:${cfg.hours}:${slot}`;
+    if (!(await kv.once(key))) return;
+    const { watchRound } = await import("../bot/instant");
+    out.watched = (await watchRound()).checked;
+  };
+
+  const results = await Promise.allSettled([fireDue(Date.now() + ahead * 1000).then((n) => (out.fired = n)), daily(), watch()]);
   for (const r of results) if (r.status === "rejected") out.errors.push(String((r.reason as Error)?.message ?? r.reason).slice(0, 300));
   if (out.errors.length) console.error("[tick]", out.errors);
   return out;
