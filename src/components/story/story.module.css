@@ -678,13 +678,17 @@
   opacity: 0;
   transform: translateY(0.62em);
 }
+/* entrances fill BACKWARDS: the element's own style is the end state and the keyframe holds the
+   start, so a finished entrance lets go of its compositor layer (forwards kept ~150 layers alive) */
 .lettersOn .letter {
-  animation: rise 0.62s var(--ease) forwards;
+  opacity: 1;
+  transform: none;
+  animation: rise 0.62s var(--ease) backwards;
 }
 @keyframes rise {
-  to {
-    opacity: 1;
-    transform: none;
+  from {
+    opacity: 0;
+    transform: translateY(0.62em);
   }
 }
 .space {
@@ -736,19 +740,21 @@
   transform-origin: 100% 50%;
 }
 .lettersOn .heroMeta {
-  animation: hmIn 0.7s var(--ease) 0.45s forwards;
+  opacity: 1;
+  animation: hmIn 0.7s var(--ease) 0.45s backwards;
 }
 .lettersOn .hmRule {
-  animation: hmRule 1.1s var(--ease) 0.6s forwards;
+  transform: none;
+  animation: hmRule 1.1s var(--ease) 0.6s backwards;
 }
 @keyframes hmIn {
-  to {
-    opacity: 1;
+  from {
+    opacity: 0;
   }
 }
 @keyframes hmRule {
-  to {
-    transform: scaleX(1);
+  from {
+    transform: scaleX(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -795,7 +801,9 @@
 }
 .in .problemLine,
 .in .problemBody {
-  animation: up 0.72s var(--ease) forwards;
+  opacity: 1;
+  transform: none;
+  animation: up 0.72s var(--ease) backwards;
 }
 .in .problemLine:nth-child(1) {
   animation-delay: 80ms;
@@ -813,9 +821,32 @@
   animation-delay: 0.82s;
 }
 @keyframes up {
-  to {
-    opacity: 1;
-    transform: none;
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+@keyframes upHead {
+  from {
+    opacity: 0;
+    transform: translateY(0.42em);
+  }
+}
+@keyframes upMask {
+  from {
+    transform: translateY(115%);
+  }
+}
+@keyframes upBody {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes upWord {
+  from {
+    opacity: 0;
+    transform: translateY(0.55em);
   }
 }
 .sideLabel {
@@ -867,7 +898,9 @@
   transform: translateY(0.42em);
 }
 .jIn .jHeadLine {
-  animation: up 0.8s var(--ease) forwards;
+  opacity: 1;
+  transform: none;
+  animation: upHead 0.8s var(--ease) backwards;
 }
 .jIn .jHeadLine:nth-child(2) {
   animation-delay: 0.12s;
@@ -961,6 +994,9 @@
   box-shadow: 0 1px 0 rgba(23, 19, 31, 0.06), 0 18px 40px -24px rgba(23, 19, 31, 0.45);
   background: #f1efea;
   clip-path: inset(calc((1 - var(--rp, 0)) * 50%));
+}
+/* a layer only while the photo is mid-reveal (the row loop sets data-rv) */
+[data-rv] .rowPhoto {
   will-change: transform;
 }
 .rowDesc {
@@ -1288,7 +1324,8 @@
   transform: translateY(115%);
 }
 .statsIn .statsLine {
-  animation: up 0.78s var(--ease) forwards;
+  transform: none;
+  animation: upMask 0.78s var(--ease) backwards;
 }
 .statsIn .mask:nth-child(2) .statsLine {
   animation-delay: 0.14s;
@@ -1303,7 +1340,9 @@
   transform: translateY(16px);
 }
 .statsIn .statsBody {
-  animation: up 0.7s var(--ease) 0.45s forwards;
+  opacity: 1;
+  transform: none;
+  animation: upBody 0.7s var(--ease) 0.45s backwards;
 }
 .statsRing {
   position: relative;
@@ -1375,7 +1414,10 @@
   width: 11vw;
   height: 12.4vw;
   transform: translate(-50%, -50%);
-  /* own layer: the counter-rotation every frame is then a compositor move, not a repaint of the whole wheel */
+}
+/* own layer while the section is on screen: the counter-rotation every frame is then a compositor
+   move, not a repaint of the whole wheel (off screen the 17 layers would only cost scroll frames) */
+.gLive .crestItem {
   will-change: transform;
 }
 .crestFace {
@@ -1500,12 +1542,14 @@
   translate: 0 calc((var(--g8par, 0.5) - 0.5) * -3vw);
 }
 .gIn .gKicker {
-  animation: gFade 0.6s var(--ease) 50ms forwards;
+  opacity: 1;
+  transform: translate(-50%, 0);
+  animation: gFade 0.6s var(--ease) 50ms backwards;
 }
 @keyframes gFade {
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0);
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
   }
 }
 .gHeadWrap,
@@ -1545,6 +1589,8 @@
   --w: clamp(0, calc((var(--g8morph, 0) * 100 - 50 - var(--i, 0)) / 7), 1);
   opacity: var(--w);
   transform: translateY(calc((1 - var(--w)) * 1em));
+}
+.gLive .gLeadLetter {
   will-change: opacity, transform;
 }
 .gBody {
@@ -1729,7 +1775,9 @@
   transform: translateY(0.55em);
 }
 .live .fw {
-  animation: up 0.5s var(--ease) forwards;
+  opacity: 1;
+  transform: none;
+  animation: upWord 0.5s var(--ease) backwards;
 }
 .formZone {
   display: flex;
@@ -1811,7 +1859,9 @@
   transform: translateY(0.55em);
 }
 .live .phL {
-  animation: up 0.5s var(--ease) forwards;
+  opacity: 1;
+  transform: none;
+  animation: upWord 0.5s var(--ease) backwards;
 }
 .line {
   position: absolute;
@@ -2480,7 +2530,7 @@
   border-radius: 14px;
   box-shadow: 0 24px 50px -22px rgba(40, 20, 80, 0.55);
   opacity: 0;
-  will-change: transform, opacity;
+  /* no will-change: GSAP's 3D transform lifts each one only while it flies */
 }
 
 /* ================================================================ contact flow */
@@ -3473,11 +3523,10 @@
   width: 2%;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.55);
-  animation: eq 1s ease-in-out infinite;
-  animation-play-state: paused;
 }
+/* no animation at all while hidden: a paused infinite one still holds 21 layers */
 .mLive .eq i {
-  animation-play-state: running;
+  animation: eq 1s ease-in-out infinite;
 }
 @keyframes eq {
   50% {
@@ -3662,19 +3711,29 @@
   font-variant-numeric: tabular-nums;
 }
 .hfDot {
+  position: relative;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #2fbf71;
-  box-shadow: 0 0 0 0 rgba(47, 191, 113, 0.5);
+}
+.hfDot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(47, 191, 113, 0.5);
   animation: livePulse 2.2s infinite;
 }
 @keyframes livePulse {
-  70% {
-    box-shadow: 0 0 0 9px rgba(47, 191, 113, 0);
+  0% {
+    transform: scale(1);
+    opacity: 1;
   }
+  70%,
   100% {
-    box-shadow: 0 0 0 0 rgba(47, 191, 113, 0);
+    transform: scale(3.25);
+    opacity: 0;
   }
 }
 .hfScroll {
@@ -3830,9 +3889,7 @@
   font-family: var(--text, var(--sans));
   text-align: left;
   cursor: pointer;
-  opacity: 0;
-  transform: translateY(26px) rotateX(-12deg);
-  animation: optIn 0.7s var(--ease) forwards;
+  animation: optCardIn 0.7s var(--ease) backwards;
   animation-delay: calc(0.12s + var(--i, 0) * 0.06s);
   transition:
     background 0.45s var(--ease),
@@ -3841,10 +3898,27 @@
     box-shadow 0.5s var(--ease),
     translate 0.5s var(--ease);
 }
-@keyframes optIn {
-  to {
-    opacity: 1;
-    transform: none;
+@keyframes optCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotateX(-12deg);
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes pickIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.97);
   }
 }
 /* a tangerine glow follows the hover */
@@ -3973,7 +4047,7 @@
   overflow: hidden;
   border-radius: 14px;
   background: #ece8e1;
-  animation: optIn 0.45s var(--ease) both;
+  animation: popIn 0.45s var(--ease) backwards;
 }
 .thumb img {
   width: 100%;
@@ -4096,8 +4170,7 @@
   font-family: var(--text, var(--sans));
   cursor: pointer;
   scroll-snap-align: start;
-  opacity: 0;
-  animation: optIn 0.6s var(--ease) forwards;
+  animation: fadeIn 0.6s var(--ease) backwards;
   animation-delay: calc(0.05s + var(--i, 0) * 0.035s);
   transition:
     background 0.35s var(--ease),
@@ -4141,8 +4214,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  opacity: 0;
-  animation: optIn 0.5s var(--ease) forwards;
+  animation: fadeIn 0.5s var(--ease) backwards;
   animation-delay: calc(0.25s + var(--i, 0) * 0.05s);
   transition:
     background 0.3s,
@@ -4666,19 +4738,31 @@
   vertical-align: 1px;
 }
 .wipTag i {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #ff5a36;
+}
+/* the halo is its own disc, scaled and faded: it runs on the compositor instead of
+   repainting a box-shadow every frame */
+.wipTag i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(255, 90, 54, 0.55);
   animation: wipPulse 1.8s ease-in-out infinite;
 }
 @keyframes wipPulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 90, 54, 0.55);
+    transform: scale(1);
+    opacity: 1;
   }
   50% {
-    box-shadow: 0 0 0 5px rgba(255, 90, 54, 0);
+    transform: scale(2.45);
+    opacity: 0;
   }
 }
 
@@ -4721,9 +4805,7 @@
   font-family: var(--text, var(--sans));
   text-align: left;
   cursor: pointer;
-  opacity: 0;
-  transform: translateY(22px) scale(0.97);
-  animation: optIn 0.65s var(--ease) forwards;
+  animation: pickIn 0.65s var(--ease) backwards;
   animation-delay: calc(0.08s + var(--i, 0) * 0.04s);
   transition:
     background 0.4s var(--ease),
@@ -4970,4 +5052,9 @@
   .jList[data-flip] .row {
     animation: none;
   }
+}
+
+/* weak phones (lib/lite.ts): no full-screen grain layer to blend over every frame */
+:global(html.lite) .page::after {
+  display: none;
 }

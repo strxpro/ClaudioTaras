@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
+import { isLite, onLite } from "@/lib/lite";
 import { sfx } from "@/lib/sound";
 import { scrollPos } from "@/lib/scroll-pos";
 import { whenNear, whenStill } from "@/lib/when-still";
@@ -194,12 +195,14 @@ export function Showcase({ items, index, className }: Props) {
     const canvas = ref.current!;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
+      // weak phones (lib/lite.ts): no multisampling, one pixel per CSS pixel, ~30 fps
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: !isLite(), alpha: true, powerPreference: "high-performance" });
     } catch {
       return;
     }
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     // 1.5x is plenty for brushed metal and screenshots, and keeps the fill rate low on big screens
+    let lite = false;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
     // neutral tone mapping: the aluminium stays silver and the paper stays warm (no ACES hue shift)
     renderer.toneMapping = THREE.NeutralToneMapping;
@@ -480,6 +483,11 @@ export function Showcase({ items, index, className }: Props) {
     };
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
+    const offLite = onLite(() => {
+      lite = true;
+      renderer.setPixelRatio(1);
+      resize();
+    });
     resize();
     // where the canvas is, without asking for layout on every pointer move: taken from the observer and
     // shifted by how far the page has scrolled since
@@ -614,6 +622,8 @@ export function Showcase({ items, index, className }: Props) {
     const loop = () => {
       raf = requestAnimationFrame(loop);
       const t = now();
+      // lite: every other frame is plenty for a slow sway (the springs step by real time anyway)
+      if (lite && t - last < 1 / 34) return;
       const dt = Math.min(1 / 30, t - last);
       last = t;
       if (!visible || !ready) return;
@@ -665,6 +675,7 @@ export function Showcase({ items, index, className }: Props) {
     return () => {
       failed = true;
       cancelAnimationFrame(raf);
+      offLite();
       ro.disconnect();
       io.disconnect();
       introIo.disconnect();

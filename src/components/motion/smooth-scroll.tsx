@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import Lenis from "lenis";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { watchLite } from "@/lib/lite";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,6 +21,9 @@ export const useLenis = () => useContext(LenisContext);
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
   const raf = useRef<(time: number) => void>(null);
+
+  // weak phones: lighter effects (lib/lite.ts), decided from the device or from measured frame drops
+  useEffect(() => watchLite(), []);
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

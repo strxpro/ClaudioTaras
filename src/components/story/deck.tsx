@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { CARD_H, CARD_W, loadImage, paintBack, paintFront, type DeckCard } from "./cards";
 import type { StoryProgress } from "./engine";
+import { isLite, onLite } from "@/lib/lite";
 
 type Props = { cards: DeckCard[]; hero: DeckCard; progress: React.RefObject<StoryProgress>; className?: string };
 
@@ -102,7 +103,8 @@ export function Deck({ cards, hero, progress, className }: Props) {
     const canvas = ref.current!;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const mobile = innerWidth < 768;
-    const dpr = Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2);
+    // weak phones (lib/lite.ts): one pixel per CSS pixel
+    const dpr = isLite() ? 1 : Math.min(devicePixelRatio || 1, mobile ? 1.25 : 2);
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, alpha: true, powerPreference: "high-performance" });
@@ -301,6 +303,11 @@ export function Deck({ cards, hero, progress, className }: Props) {
     const ro = new ResizeObserver(size);
     ro.observe(canvas);
     size();
+    const offLite = onLite(() => {
+      if (renderer.getPixelRatio() === 1) return;
+      renderer.setPixelRatio(1);
+      size();
+    });
 
     // intro: the helix winds in from wide once the loader has opened
     let introAt = -1;
@@ -448,6 +455,7 @@ export function Deck({ cards, hero, progress, className }: Props) {
       alive = false;
       relist.current = null;
       cancelAnimationFrame(raf);
+      offLite();
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("intro:done", startIntro);

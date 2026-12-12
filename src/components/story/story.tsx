@@ -350,7 +350,10 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
           const v = clamp01((vh * 0.9 - (geo.rows[k] - sc)) / (vh * 0.45)).toFixed(3);
           if (rowSeen[k] === v) continue;
           rowSeen[k] = v;
-          (list[k] as HTMLElement).style.setProperty("--rp", v);
+          const row = list[k] as HTMLElement;
+          row.style.setProperty("--rp", v);
+          // its own layer only while the photo is mid-reveal (17 always-on layers cost every scroll frame)
+          row.toggleAttribute("data-rv", v !== "0.000" && v !== "1.000");
         }
 
       // the about card answers clicks once it sits in the phone
@@ -360,7 +363,8 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
         cardHit.current?.classList.toggle(s.cardHitOn, canTap);
         if (!canTap) setBurstOn(false);
       }
-      const live = vsheet > 0.001;
+      // the sheet only shows inside the phone: once the phone has gone, its equaliser stops too
+      const live = vsheet > 0.001 && phone > 0.001;
       if (live !== sheetLive) {
         sheetLive = live;
         for (const m of T["--vsheet"]) if (m.classList.contains(s.modal)) m.classList.toggle(s.mLive, live);
@@ -492,13 +496,17 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
       (entries) => {
         for (const e of entries) {
           if (!e.isIntersecting) continue;
+          // 30% of it in view, or (a section several screens tall, like the works list, where 30% never
+          // fits on screen and its title stayed hidden) a third of the screen filled by it
+          const vh = e.rootBounds?.height || innerHeight;
+          if (e.intersectionRatio < 0.3 && e.intersectionRect.height < vh * 0.35) continue;
           // a class on that section only (a state flag re-rendered the whole page each time)
           const cls = IN_CLASS[(e.target as HTMLElement).dataset.in!];
           if (cls) e.target.classList.add(cls);
           io.unobserve(e.target);
         }
       },
-      { threshold: 0.3 },
+      { threshold: [0.05, 0.1, 0.2, 0.3] },
     );
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
@@ -623,7 +631,11 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
     let visible = false;
     let topK = -1;
     const items = Array.from(w.querySelectorAll<HTMLElement>(`.${CSS.escape(s.crestItem)}`));
-    const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      // the crests and the lead letters get their own layers only while this section is on screen
+      sec.classList.toggle(s.gLive, visible);
+    });
     io.observe(sec);
     const down = (e: PointerEvent) => {
       last = e.clientX;
@@ -888,7 +900,8 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
       <div ref={burst} className={s.burst} aria-hidden>
         {featured.slice(0, 8).map((p) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={p.slug} src={p.cover} alt="" loading="lazy" decoding="async" />
+          // the fan-out shows them ~150 px wide: the small copy is plenty
+          <img key={p.slug} src={p.small || p.cover} alt="" loading="lazy" decoding="async" fetchPriority="low" />
         ))}
       </div>
 
@@ -1155,7 +1168,18 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
                   <p className={s.rowNum}>{pad2(topic === "all" ? k + 1 : projects.slice(0, k + 1).filter((x) => shownIn(x, topic)).length)}</p>
                 </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img data-photo data-bend data-morph={p.slug} className={s.rowPhoto} src={p.cover} alt="" loading="lazy" decoding="async" />
+                <img
+                  data-photo
+                  data-bend
+                  data-morph={p.slug}
+                  className={s.rowPhoto}
+                  src={p.cover}
+                  srcSet={p.small ? `${p.small} 384w, ${p.cover} 828w` : undefined}
+                  sizes="(max-width: 768px) 92vw, (max-width: 1440px) 36vw, 620px"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
                 <p className={s.rowDesc}>{p.tagline}</p>
               </div>
             ))}
@@ -1355,7 +1379,7 @@ export function Story({ dict, locale, projects, featured, socials, years, age, p
                 >
                   <div className={s.crestFace} style={{ background: p.logo ? p.accent : "#ddd" }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className={p.logo ? s.crestLogo : undefined} src={p.logo || p.cover} alt="" loading="lazy" decoding="async" draggable={false} />
+                    <img className={p.logo ? s.crestLogo : undefined} src={p.logo || p.small || p.cover} alt="" loading="lazy" decoding="async" draggable={false} />
                   </div>
                   <span className={s.crestName}>{p.name}</span>
                 </div>

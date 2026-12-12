@@ -50,7 +50,9 @@ export const interTight = Inter_Tight({
 
 /** Bold condensed display grotesk for project names (works index, case titles, menu). */
 export const archivo = Archivo({
-  subsets: ["latin", "latin-ext"],
+  // only the basic Latin file is preloaded (the loading screen's counter needs it at once); the Polish
+  // letters' file still comes on its own the moment a page shows one (unicode-range), not on every page
+  subsets: ["latin"],
   axes: ["wdth"],
   variable: "--font-archivo",
   display: "swap",

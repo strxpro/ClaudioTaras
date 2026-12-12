@@ -28,8 +28,21 @@ export function CaseMedia({ name, clips, screens, pages, extra, mobile, labels }
   const lb = useLightbox(all, { close: labels.close, prev: labels.prev, next: labels.next });
   const tile = (shot: Shot, i: number, className?: string, tall?: boolean) => {
     return (
-      <button key={shot.src} type="button" data-bend ref={lb.register(i)} onClick={() => lb.show(i)} className={`group relative block w-full overflow-hidden rounded-2xl text-left ${className ?? ""}`} data-cursor={labels.open}>
-        <AeImage src={shot.src} alt={shot.alt} effect={FX[i % FX.length]} parallax={false} className={`w-full bg-bone ${tall ? "aspect-[390/844]" : "aspect-[16/10]"}`} imgClassName="object-top transition-transform duration-[1.2s] ease-expo group-hover:scale-[1.03]" delay={(i % 3) * 0.06} />
+      <button
+        key={shot.src}
+        type="button"
+        data-bend
+        ref={lb.register(i)}
+        onClick={() => lb.show(i)}
+        // phones: the tall phone screens sit in a swipeable strip (two and a bit in view), not a half-empty grid
+        className={`group relative block overflow-hidden rounded-2xl text-left ${tall ? "w-[44%] shrink-0 snap-start sm:w-full" : "w-full"} ${className ?? ""}`}
+        data-cursor={labels.open}
+      >
+        <AeImage src={shot.src} alt={shot.alt} effect={FX[i % FX.length]} parallax={false} className={`w-full bg-bone ${tall ? "aspect-[390/844]" : "aspect-[16/10]"}`} imgClassName="object-top transition-transform duration-[1.2s] ease-expo group-hover:scale-[1.03]" delay={(i % 3) * 0.06}
+          // resized copies that fit the tile: phone shots ~44% of a phone screen, desktop shots the full column
+          sizes={tall ? "(max-width: 639px) 44vw, (max-width: 1023px) 31vw, 19vw" : "(max-width: 1440px) 94vw, 1360px"}
+          maxW={tall ? 828 : 1920}
+        />
         <span className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-night/80 text-sm text-cream opacity-0 backdrop-blur transition-opacity duration-300 group-hover:opacity-100">＋</span>
       </button>
     );
@@ -37,13 +50,19 @@ export function CaseMedia({ name, clips, screens, pages, extra, mobile, labels }
 
   const group = (title: string, shots: Shot[], offset: number, tall?: boolean, first?: boolean) =>
     shots.length ? (
-      <div key={title} className={first ? "" : "mt-[12vh]"}>
+      <div key={title} className={first ? "" : "mt-14 md:mt-[12vh]"}>
         {first ? null : (
-          <h3 className="display mb-6 flex items-baseline gap-3 text-[clamp(1.8rem,3vw,2.8rem)]">
+          <h3 className="display mb-5 flex items-baseline gap-3 text-[clamp(1.8rem,3vw,2.8rem)] md:mb-6">
             {title} <span className="text-[0.55em] text-ink/30">{String(shots.length).padStart(2, "0")}</span>
           </h3>
         )}
-        <div className={tall ? "grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5" : "grid gap-6"}>
+        <div
+          className={
+            tall
+              ? "-mx-[var(--gutter)] flex snap-x snap-mandatory scroll-px-[var(--gutter)] gap-3 overflow-x-auto overscroll-x-contain px-[var(--gutter)] pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5 [&::-webkit-scrollbar]:hidden"
+              : "grid gap-4 md:gap-6"
+          }
+        >
           {shots.map((s, j) => tile(s, offset + j, "", tall))}
         </div>
       </div>
@@ -52,9 +71,9 @@ export function CaseMedia({ name, clips, screens, pages, extra, mobile, labels }
   return (
     <>
       {clips.length ? (
-        <section data-theme="dark" className="bg-night py-[14vh] text-cream">
+        <section data-theme="dark" className="bg-night py-16 text-cream md:py-[14vh]">
           <div className="gutter">
-            <h2 className="display mb-10 text-center text-[clamp(2.4rem,5vw,5rem)]">{labels.how}</h2>
+            <h2 className="display mb-8 text-center text-[clamp(2.4rem,5vw,5rem)] md:mb-10">{labels.how}</h2>
             <div className={`mx-auto grid gap-4 ${clips.length === 1 ? "max-w-5xl" : clips.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
               {clipShots.map((c, i) => (
                 <button
@@ -75,8 +94,8 @@ export function CaseMedia({ name, clips, screens, pages, extra, mobile, labels }
         </section>
       ) : null}
 
-      <section data-theme="light" className="gutter py-[14vh]">
-        <h2 className="display mb-12 text-center text-[clamp(2.4rem,5vw,5rem)]">{labels.screens}</h2>
+      <section data-theme="light" className="gutter py-16 md:py-[14vh]">
+        <h2 className="display mb-8 text-center text-[clamp(2.4rem,5vw,5rem)] md:mb-12">{labels.screens}</h2>
         {group(labels.screens, screens, C, false, true)}
         {group(labels.pages, pages, C + screens.length)}
         {group(labels.admin, extra, C + screens.length + pages.length)}

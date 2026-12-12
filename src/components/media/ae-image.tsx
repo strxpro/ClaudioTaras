@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { thumb } from "@/lib/thumb";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,7 +21,20 @@ type Props = {
   imgClassName?: string;
   delay?: number;
   eager?: boolean;
+  /** How wide the picture shows (the img `sizes`): local pictures then come resized to fit, not at full size. */
+  sizes?: string;
+  /** The widest copy worth asking for (the source's own width, roughly). */
+  maxW?: number;
 };
+
+const WIDTHS = [384, 640, 828, 1080, 1200, 1920] as const;
+
+/** A srcset of resized copies for a local picture (remote ones stay as they are). */
+function srcSetOf(src: string, maxW: number) {
+  if (!src.startsWith("/media/") && !src.startsWith("/uploads/")) return undefined;
+  const ws = WIDTHS.filter((w) => w <= maxW);
+  return ws.map((w) => `${thumb(src, w)} ${w}w`).join(", ");
+}
 
 const COLS = 8;
 const ROWS = 5;
@@ -34,7 +48,7 @@ const BLINDS = 7;
  * - zoom: scale + blur settle
  * Optional scrubbed parallax on the inner image. Respects reduced motion.
  */
-export function AeImage({ src, alt = "", effect = "wipe", cover = "#ffffff", parallax = true, className, imgClassName, delay = 0, eager }: Props) {
+export function AeImage({ src, alt = "", effect = "wipe", cover = "#ffffff", parallax = true, className, imgClassName, delay = 0, eager, sizes, maxW = 1920 }: Props) {
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,7 +81,17 @@ export function AeImage({ src, alt = "", effect = "wipe", cover = "#ffffff", par
   return (
     <div ref={root} className={`relative overflow-hidden ${className ?? ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img data-img src={src} alt={alt} loading={eager ? "eager" : "lazy"} decoding="async" className={`block size-full origin-center object-cover will-change-transform ${parallax ? "scale-[1.12]" : ""} ${imgClassName ?? ""}`} />
+      {/* no permanent will-change: GSAP lifts the picture onto its own layer only while it moves */}
+      <img
+        data-img
+        src={src}
+        srcSet={sizes ? srcSetOf(src, maxW) : undefined}
+        sizes={sizes}
+        alt={alt}
+        loading={eager ? "eager" : "lazy"}
+        decoding="async"
+        className={`block size-full origin-center object-cover ${parallax ? "scale-[1.12]" : ""} ${imgClassName ?? ""}`}
+      />
       {effect === "blinds" ? (
         <div data-cover className="pointer-events-none absolute inset-0 flex flex-col" aria-hidden>
           {Array.from({ length: BLINDS }).map((_, i) => (

@@ -107,7 +107,10 @@ export default async function CaseStudy({ params }: Params) {
           <p className={c.tags}>
             <span>{dict.categories[project.category]}</span>
             <span>{project.year}</span>
-            <span className={project.status === "wip" ? c.wip : undefined}>{dict.status[project.status]}</span>
+            <span className={project.status === "wip" ? c.wip : undefined}>
+              {project.status === "wip" ? <i className={c.wipDot} aria-hidden /> : null}
+              {dict.status[project.status]}
+            </span>
           </p>
           <h1 className={c.title} style={{ ["--len" as string]: Math.max(4, ...words.map((w) => w.length)), ["--chars" as string]: Math.max(8, project.name.length) }}>
             {words.map((w, i) => (

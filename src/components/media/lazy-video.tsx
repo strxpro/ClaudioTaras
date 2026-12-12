@@ -18,7 +18,7 @@ type Props = {
  * Muted looping preview video that never loads until needed:
  * - preload="none" + poster, sources attached only when near the viewport
  * - plays only while visible (and `active`), pauses otherwise
- * - respects reduced motion and Save-Data (poster only)
+ * - respects reduced motion, Save-Data and a slow (2G/3G) link: poster only, no megabytes of video
  */
 export function LazyVideo({ webm, mp4, poster, className, active = true, label, rootMargin = "300px" }: Props) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -27,8 +27,9 @@ export function LazyVideo({ webm, mp4, poster, className, active = true, label, 
   const [still, setStill] = useState(false);
 
   useEffect(() => {
-    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
-    setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!nav.connection?.saveData);
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    const slow = /2g|3g/.test(nav.connection?.effectiveType || "");
+    setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches || !!nav.connection?.saveData || slow);
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(

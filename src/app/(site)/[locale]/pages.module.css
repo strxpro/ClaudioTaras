@@ -379,3 +379,8 @@
   width: clamp(110px, 16vw, 220px);
   height: clamp(110px, 16vw, 220px);
 }
+
+/* weak phones (lib/lite.ts): no full-screen grain layer to blend over every frame */
+:global(html.lite) .page::after {
+  display: none;
+}

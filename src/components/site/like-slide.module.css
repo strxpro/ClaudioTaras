@@ -218,6 +218,7 @@
 @media (max-width: 640px) {
   .like {
     --knob: 56px;
+    padding: 64px 20px 56px;
   }
   .label {
     inset: 0 14px 0 calc(var(--knob) + 14px);
